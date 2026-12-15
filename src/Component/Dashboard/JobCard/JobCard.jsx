@@ -1,6 +1,6 @@
 import "./JobCard.css";
 import { useNavigate } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { div, s } from "framer-motion/client";
 import { formatDateToISO } from "../../../utils";
 
@@ -76,201 +76,201 @@ function JobCard() {
     fetchJobCards(params);
   };
 
+  // Until the user clicks a row, show the most recently created job card.
+  const latestJobCard = useMemo(
+    () =>
+      jobCards.reduce(
+        (latest, card) =>
+          !latest || new Date(card.created) > new Date(latest.created)
+            ? card
+            : latest,
+        null
+      ),
+    [jobCards]
+  );
+  const activeJobCard = selectedJobCard || latestJobCard;
+
   return (
-    <div style={{ backgroundColor: "#eff5fd", padding: "20px" }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          marginBottom: "10px",
-        }}
-      >
-        <h2 style={{ color: "rgb(0, 51, 102)", marginBottom: "10px" }}>
+    <div className="jobcard">
+      <div className="jc-header">
+        <h2 className="jc-title">
           Job Cards
         </h2>
-        <button className="btn-primary" onClick={() => Navigate("new")}>
+        <button
+          type="button"
+          className="jc-btn jc-btn--primary"
+          onClick={() => Navigate("new")}
+        >
           Create Job Card
         </button>
       </div>
 
-      <div className="jobcard-content">
-        <div className="jobcard-left">
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div className="filter-container">
+      <div className={`jc-content${activeJobCard ? " has-selection" : ""}`}>
+        <section className="jc-panel jc-list" aria-label="Job card list">
+            <div className="jc-filters">
               <input
                 type="text"
+                className="jc-input jc-input--plate"
+                aria-label="Search by Number Plate"
                 placeholder="Search by Number Plate..."
                 value={searchNumPlate}
                 onChange={(e) =>
                   setSearchNumPlate(e.target.value.toUpperCase())
                 }
-                style={{ flex: 5 }}
-              />{" "}
+              />
               <input
                 type="date"
-                className="input-date-jobcard"
+                className="jc-input jc-input--date"
+                aria-label="Created after"
                 value={createdAfter}
                 onChange={(e) => setCreatedAfter(e.target.value)}
               />
               <input
                 type="date"
-                className="input-date-jobcard"
+                className="jc-input jc-input--date"
+                aria-label="Created before"
                 value={createdBefore}
                 onChange={(e) => setCreatedBefore(e.target.value)}
               />
-              <button className="btn-primary" onClick={handleSearch}>
-                Search
-              </button>{" "}
-            </div>
-          </div>
-          <div
-            style={{
-              marginTop: "20px",
-              overflowX: "auto",
-              borderRadius: "10px",
-              border: "1px solid #d0e1f9",
-              backgroundColor: "#f4faff",
-              boxShadow: "0px 4px 8px rgba(0, 123, 255, 0.1)",
-              padding: "0",
-            }}
-          >
-            <table
-              className="job-table1"
-              style={{
-                width: "100%",
-                borderCollapse: "collapse",
-                fontFamily: "Arial, sans-serif",
-                color: "#003366",
-              }}
-            >
-              <thead
-                style={{
-                  backgroundColor: "#cce5ff",
-                  textAlign: "left",
-                }}
+              <button
+                type="button"
+                className="jc-btn jc-btn--primary"
+                onClick={handleSearch}
               >
-                <tr style={{ backgroundColor: "#e6f2ff" }}>
-                  <th style={{ textAlign: "center" }}>#</th>
-                  <th style={{ textAlign: "center" }}>Vehicle Num</th>
-                  <th style={{ textAlign: "center" }}>Created</th>
-                  <th style={{ textAlign: "center" }}>Completed</th>
-                  <th style={{ textAlign: "center" }}>Status</th>
+                Search
+              </button>
+            </div>
+          <div className="jc-table-scroll">
+            <table className="jc-table">
+              <thead>
+                <tr>
+                  <th scope="col" className="is-num is-index">#</th>
+                  <th scope="col">Vehicle Num</th>
+                  <th scope="col" className="is-num">Created</th>
+                  <th scope="col" className="is-num">Completed</th>
+                  <th scope="col" className="is-status">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {jobCards.map((jobCard, index) => (
                   <tr
                     key={index}
-                    onClick={() => setSelectedJobCard(jobCard)}
-                    className={
-                      selectedJobCard === jobCard ? "selected-row" : ""
+                    tabIndex={0}
+                    aria-current={
+                      activeJobCard?.id === jobCard.id ? "true" : undefined
                     }
-                    style={{
-                      cursor: "pointer",
-                      backgroundColor:
-                        selectedJobCard?.id === jobCard.id ? "#f0f0f0" : "",
+                    onClick={() => setSelectedJobCard(jobCard)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedJobCard(jobCard);
+                      }
                     }}
+                    className={`jc-row${
+                      activeJobCard === jobCard ? " selected-row" : ""
+                    }${activeJobCard?.id === jobCard.id ? " is-selected" : ""}`}
                   >
-                    <td>{index + 1}</td>
-                    <td>{jobCard.numPlate}</td>
-                    <td>{formatDate(jobCard.created).date}</td>
-                    <td>{formatDate(jobCard.completed).date}</td>
-                    <td>
-                      <button
-                        className={`status-btn ${jobCard.status.toLowerCase()}`}
-                        disabled
+                    <td className="is-num is-index">{index + 1}</td>
+                    <td className="is-plate">{jobCard.numPlate}</td>
+                    <td className="is-num">{formatDate(jobCard.created).date}</td>
+                    <td className="is-num">{formatDate(jobCard.completed).date}</td>
+                    <td className="is-status">
+                      <span
+                        className={`jc-status ${jobCard.status.toLowerCase()}`}
                       >
                         {jobCard.status}
-                      </button>
+                      </span>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
 
         {/* Right Section - Job Details */}
-        {selectedJobCard && (
-          <div className="jobcard-right">
-            <div className="info-box">
-              <p>
-                <strong>Reference Number:</strong>{" "}
-                {selectedJobCard ? selectedJobCard.id : ""}
-              </p>
-              <p>
-                <strong>Number Plate:</strong>{" "}
-                {selectedJobCard ? selectedJobCard.numPlate : ""}
-              </p>
-              <p>
-                <strong>Name:</strong>{" "}
-                {selectedJobCard ? selectedJobCard.customerName : ""}
-              </p>
-              <p>
-                <strong>Mobile Number:</strong>{" "}
-                {selectedJobCard ? selectedJobCard.customerTelephone : ""}
-              </p>
-              <p>
-                <strong>Start Date:</strong>{" "}
-                {selectedJobCard
-                  ? formatDate(selectedJobCard.created).date
-                  : ""}
-              </p>
-              <p>
-                <strong>End Date:</strong>{" "}
-                {selectedJobCard
-                  ? formatDate(selectedJobCard.completed).date
-                  : ""}
-              </p>
-              <p>
-                <strong>Branch:</strong> {selectedJobCard?.branch?.name || ""}
-              </p>
-            </div>
-            <div
-              className="job-details"
-              style={{
-                marginTop: "20px",
-                overflowX: "auto",
-                borderRadius: "10px",
-                border: "1px solid #d0e1f9",
-                backgroundColor: "#f4faff",
-                boxShadow: "0px 4px 8px rgba(0, 123, 255, 0.1)",
-                padding: "0",
-              }}
-            >
-              <table
-                className="details-table"
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  fontFamily: "Arial, sans-serif",
-                  color: "#003366",
-                }}
-              >
-                <thead
-                  style={{
-                    backgroundColor: "#cce5ff",
-                    textAlign: "left",
-                  }}
+        {activeJobCard && (
+          <section className="jc-panel jc-details" aria-label="Job card details">
+            <div className="jc-info">
+              <div className="jc-info-head">
+                <div className="jc-field">
+                  <span className="jc-label">Number Plate:</span>
+                  <span className="jc-plate">
+                    {activeJobCard ? activeJobCard.numPlate : ""}
+                  </span>
+                </div>
+                <span
+                  className={`jc-status ${String(
+                    activeJobCard.status || ""
+                  ).toLowerCase()}`}
                 >
+                  {activeJobCard.status}
+                </span>
+              </div>
+              <dl className="jc-info-grid">
+                <div className="jc-field">
+                  <dt className="jc-label">Reference Number:</dt>
+                  <dd className="jc-value">
+                    {activeJobCard ? activeJobCard.id : ""}
+                  </dd>
+                </div>
+                <div className="jc-field">
+                  <dt className="jc-label">Name:</dt>
+                  <dd className="jc-value">
+                    {activeJobCard ? activeJobCard.customerName : ""}
+                  </dd>
+                </div>
+                <div className="jc-field">
+                  <dt className="jc-label">Mobile Number:</dt>
+                  <dd className="jc-value">
+                    {activeJobCard ? activeJobCard.customerTelephone : ""}
+                  </dd>
+                </div>
+                <div className="jc-field">
+                  <dt className="jc-label">Start Date:</dt>
+                  <dd className="jc-value">
+                    {activeJobCard
+                      ? formatDate(activeJobCard.created).date
+                      : ""}
+                  </dd>
+                </div>
+                <div className="jc-field">
+                  <dt className="jc-label">End Date:</dt>
+                  <dd className="jc-value">
+                    {activeJobCard
+                      ? formatDate(activeJobCard.completed).date
+                      : ""}
+                  </dd>
+                </div>
+                <div className="jc-field">
+                  <dt className="jc-label">Branch:</dt>
+                  <dd className="jc-value">
+                    {activeJobCard?.branch?.name || ""}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div className="jc-table-scroll">
+              <table className="jc-table">
+                <thead>
                   <tr>
-                    <th>#</th>
-                    <th>Job</th>
-                    <th>Start Time</th>
-                    <th>End Time</th>
-                    <th>Charge</th>
-                    <th>Employee</th>
+                    <th scope="col" className="is-num is-index">#</th>
+                    <th scope="col">Job</th>
+                    <th scope="col" className="is-num">Start Time</th>
+                    <th scope="col" className="is-num">End Time</th>
+                    <th scope="col" className="is-num">Charge</th>
+                    <th scope="col">Employee</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {selectedJobCard?.jobs?.map((job, index) => {
+                  {activeJobCard?.jobs?.map((job, index) => {
                     return (
-                      <tr key={job.id} style={{ backgroundColor: "#e6f2ff" }}>
-                        <td>{index + 1}</td>
-                        <td>{job.title}</td>
-                        <td>{formatDate(job.startTime).time}</td>
-                        <td>{formatDate(job.endTime).time}</td>
-                        <td>{job.charge}</td>
+                      <tr key={job.id}>
+                        <td className="is-num is-index">{index + 1}</td>
+                        <td className="is-strong">{job.title}</td>
+                        <td className="is-num">{formatDate(job.startTime).time}</td>
+                        <td className="is-num">{formatDate(job.endTime).time}</td>
+                        <td className="is-num is-charge">{job.charge}</td>
                         <td>{job.employee.firstName}</td>
                       </tr>
                     );
@@ -278,28 +278,22 @@ function JobCard() {
                 </tbody>
               </table>
             </div>
-            {!(selectedJobCard.status === "COMPLETED") && (
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  gap: "15px",
-                }}
-              >
+            {!(activeJobCard.status === "COMPLETED") && (
+              <div className="jc-actions">
                 <button
-                  className="btn-secondary111"
-                  style={{ flex: 1, marginTop: "15px" }}
+                  type="button"
+                  className="jc-btn jc-btn--primary"
                   disabled={
-                    !selectedJobCard || selectedJobCard.status === "COMPLETED"
+                    !activeJobCard || activeJobCard.status === "COMPLETED"
                   }
                   onClick={async () => {
-                    if (!selectedJobCard) {
+                    if (!activeJobCard) {
                       await showDialog({
                         type: "error",
                         title: "No Selection",
                         message: "Please select a Job Card first.",
                       });
-                    } else if (selectedJobCard.status === "COMPLETED") {
+                    } else if (activeJobCard.status === "COMPLETED") {
                       await showDialog({
                         type: "error",
                         title: "Cannot Edit",
@@ -308,7 +302,7 @@ function JobCard() {
                       });
                     } else {
                       Navigate("/billing", {
-                        state: { jobCard: selectedJobCard },
+                        state: { jobCard: activeJobCard },
                       });
                     }
                   }}
@@ -317,19 +311,19 @@ function JobCard() {
                 </button>
 
                 <button
-                  className="btn-secondary111"
-                  style={{ flex: 1, marginTop: "15px" }}
+                  type="button"
+                  className="jc-btn jc-btn--secondary"
                   disabled={
-                    !selectedJobCard || selectedJobCard.status === "COMPLETED"
+                    !activeJobCard || activeJobCard.status === "COMPLETED"
                   }
                   onClick={async () => {
-                    if (!selectedJobCard) {
+                    if (!activeJobCard) {
                       await showDialog({
                         type: "error",
                         title: "No Selection",
                         message: "Please select a Job Card first.",
                       });
-                    } else if (selectedJobCard.status === "COMPLETED") {
+                    } else if (activeJobCard.status === "COMPLETED") {
                       await showDialog({
                         type: "error",
                         title: "Cannot Edit",
@@ -337,7 +331,7 @@ function JobCard() {
                           "Completed bill cannot be edited or billed again.",
                       });
                     } else {
-                      Navigate("new", { state: { jobcard: selectedJobCard } });
+                      Navigate("new", { state: { jobcard: activeJobCard } });
                     }
                   }}
                 >
@@ -345,7 +339,7 @@ function JobCard() {
                 </button>
               </div>
             )}
-          </div>
+          </section>
         )}
       </div>
     </div>
