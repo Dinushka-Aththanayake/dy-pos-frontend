@@ -193,3 +193,508 @@ html {
 .status-btn.cancelled {
   background-color: red;
 }
+
+/* ==================================================================
+   Appointments screen (JobCard theme). Everything below is scoped under
+   .appointment. The legacy rules above stay because other screens use
+   those class names (Vite loads every CSS file globally).
+   ================================================================== */
+.appointment {
+  --ap-primary: #3a6d97;
+  --ap-primary-hover: #305b80;
+  --ap-primary-active: #284d6c;
+  --ap-primary-tint: #e3f2fd;
+  --ap-primary-tint-strong: #d3e7f8;
+  --ap-navy: #003366;
+
+  --ap-ink: #13233a;
+  --ap-ink-muted: #4f6377;
+  --ap-surface: #ffffff;
+  --ap-surface-sunken: #f5f9fd;
+  --ap-border: #d6e4f0;
+  --ap-border-input: #7896b3;
+  --ap-focus: 0 0 0 3px rgba(58, 109, 151, 0.35);
+
+  --ap-success-bg: #e6f4e7;
+  --ap-success-ink: #23662a;
+  --ap-success-border: #b9dcbc;
+  --ap-alert-bg: #fbeaea;
+  --ap-alert-ink: #9c2f2f;
+  --ap-alert-border: #edc3c3;
+  --ap-alert-hover: #f6d9d9;
+
+  --ap-space-1: 4px;
+  --ap-space-2: 8px;
+  --ap-space-3: 12px;
+  --ap-space-4: 16px;
+  --ap-space-5: 24px;
+
+  --ap-radius: 12px;
+  --ap-radius-control: 8px;
+  --ap-shadow: 0 1px 2px rgba(19, 35, 58, 0.06), 0 4px 14px rgba(19, 35, 58, 0.06);
+  --ap-control-h: 44px;
+
+  container: appointment / inline-size;
+  padding-block: var(--ap-space-2) var(--ap-space-5);
+  color: var(--ap-ink);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.appointment *,
+.appointment *::before,
+.appointment *::after {
+  box-sizing: border-box;
+}
+
+/* Header ------------------------------------------------------------ */
+.ap-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ap-space-3);
+  margin-bottom: var(--ap-space-4);
+}
+
+.ap-title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--ap-navy);
+}
+
+/* Layout ------------------------------------------------------------ */
+.ap-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ap-space-4);
+  align-items: start;
+}
+
+@container appointment (min-width: 960px) {
+  .ap-content.has-selection {
+    grid-template-columns: minmax(450px, 3fr) minmax(0, 2fr);
+  }
+}
+
+.ap-panel {
+  min-width: 0;
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+  box-shadow: var(--ap-shadow);
+  padding: var(--ap-space-4);
+}
+
+.ap-list {
+  container: aplist / inline-size;
+}
+
+/* Filters ----------------------------------------------------------- */
+.ap-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ap-space-3);
+  margin-bottom: var(--ap-space-4);
+}
+
+.ap-filters .ap-input--plate {
+  flex: 1 1 100%;
+}
+
+.ap-filters .ap-input--date {
+  flex: 1 1 140px;
+}
+
+.ap-filters .ap-btn,
+.ap-filters .ap-check {
+  flex: 0 0 auto;
+}
+
+@container aplist (min-width: 640px) {
+  .ap-filters .ap-input--plate {
+    flex: 2 1 200px;
+  }
+}
+
+.ap-input {
+  min-width: 0;
+  min-height: var(--ap-control-h);
+  margin: 0;
+  padding: 0 var(--ap-space-3);
+  font: inherit;
+  font-size: 16px;
+  color: var(--ap-ink);
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border-input);
+  border-radius: var(--ap-radius-control);
+  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.ap-input::placeholder {
+  color: #66778a;
+}
+
+.ap-input:hover {
+  border-color: var(--ap-primary);
+}
+
+.ap-input:focus {
+  outline: none;
+  border-color: var(--ap-primary);
+  box-shadow: var(--ap-focus);
+}
+
+.ap-input--date {
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Show pending only" checkbox */
+.ap-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ap-space-2);
+  min-height: var(--ap-control-h);
+  padding: 0 var(--ap-space-1);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ap-ink-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ap-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--ap-primary);
+  cursor: pointer;
+}
+
+.ap-check input:focus-visible {
+  outline: 2px solid var(--ap-primary);
+  outline-offset: 2px;
+}
+
+/* Buttons ----------------------------------------------------------- */
+.ap-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--ap-control-h);
+  margin: 0;
+  padding: 0 var(--ap-space-5);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: var(--ap-radius-control);
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out,
+    box-shadow 120ms ease-out, transform 80ms ease-out;
+}
+
+/* Overrides index.css global button focus outline */
+.ap-btn:focus {
+  outline: none;
+}
+
+.ap-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ap-surface), 0 0 0 4px var(--ap-primary);
+}
+
+.ap-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ap-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.ap-btn--primary {
+  color: #fff;
+  background: var(--ap-primary);
+  border-color: var(--ap-primary);
+}
+
+.ap-btn--primary:hover:not(:disabled) {
+  background: var(--ap-primary-hover);
+  border-color: var(--ap-primary-hover);
+}
+
+.ap-btn--primary:active:not(:disabled) {
+  background: var(--ap-primary-active);
+}
+
+.ap-btn--secondary {
+  color: var(--ap-primary);
+  background: var(--ap-surface);
+  border-color: var(--ap-border-input);
+}
+
+.ap-btn--secondary:hover:not(:disabled) {
+  background: var(--ap-primary-tint);
+  border-color: var(--ap-primary);
+}
+
+.ap-btn--secondary:active:not(:disabled) {
+  background: var(--ap-primary-tint-strong);
+}
+
+.ap-btn--danger {
+  color: var(--ap-alert-ink);
+  background: var(--ap-surface);
+  border-color: var(--ap-alert-border);
+}
+
+.ap-btn--danger:hover:not(:disabled) {
+  background: var(--ap-alert-bg);
+  border-color: var(--ap-alert-ink);
+}
+
+.ap-btn--danger:active:not(:disabled) {
+  background: var(--ap-alert-hover);
+}
+
+.ap-btn--danger:focus-visible {
+  box-shadow: 0 0 0 2px var(--ap-surface), 0 0 0 4px var(--ap-alert-ink);
+}
+
+/* Table ------------------------------------------------------------- */
+.ap-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-control);
+  background: var(--ap-surface);
+}
+
+.ap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  color: var(--ap-ink);
+}
+
+.ap-table th,
+.ap-table td {
+  padding: 8px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--ap-border);
+}
+
+.ap-table th {
+  height: 40px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ap-ink-muted);
+  background: var(--ap-surface-sunken);
+  white-space: nowrap;
+}
+
+.ap-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ap-table tbody tr:nth-child(even) td {
+  background: #fafcfe;
+}
+
+.ap-table .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ap-table .is-index {
+  width: 1%;
+  color: var(--ap-ink-muted);
+}
+
+.ap-table td.is-plate {
+  font-weight: 600;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.ap-table .is-status {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.ap-table td.ap-empty {
+  padding: var(--ap-space-5) var(--ap-space-4);
+  text-align: center;
+  color: var(--ap-ink-muted);
+}
+
+/* Clickable rows */
+.ap-table tbody tr.ap-row {
+  cursor: pointer;
+}
+
+.ap-table tbody tr.ap-row td {
+  height: 52px;
+  transition: background-color 120ms ease-out;
+}
+
+.ap-table tbody tr.ap-row:hover td {
+  background: var(--ap-primary-tint);
+}
+
+.ap-table tbody tr.ap-row.is-selected td {
+  background: var(--ap-primary-tint-strong);
+}
+
+.ap-table tbody tr.ap-row.is-selected td.is-plate {
+  color: var(--ap-navy);
+}
+
+.ap-table tbody tr.ap-row:focus {
+  outline: none;
+}
+
+.ap-table tbody tr.ap-row:focus-visible td {
+  box-shadow: inset 0 2px 0 var(--ap-primary), inset 0 -2px 0 var(--ap-primary);
+}
+
+.ap-table tbody tr.ap-row:focus-visible td:first-child {
+  box-shadow: inset 2px 2px 0 var(--ap-primary), inset 0 -2px 0 var(--ap-primary);
+}
+
+.ap-table tbody tr.ap-row:focus-visible td:last-child {
+  box-shadow: inset -2px 2px 0 var(--ap-primary), inset 0 -2px 0 var(--ap-primary);
+}
+
+/* Status pill ------------------------------------------------------- */
+.ap-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border-radius: 999px;
+  border: 1px solid var(--ap-border);
+  background: var(--ap-surface-sunken);
+  color: var(--ap-ink-muted);
+  white-space: nowrap;
+}
+
+.ap-status.pending {
+  background: var(--ap-primary-tint);
+  color: var(--ap-primary-active);
+  border-color: var(--ap-primary-tint-strong);
+}
+
+.ap-status.completed {
+  background: var(--ap-success-bg);
+  color: var(--ap-success-ink);
+  border-color: var(--ap-success-border);
+}
+
+.ap-status.cancelled {
+  background: var(--ap-alert-bg);
+  color: var(--ap-alert-ink);
+  border-color: var(--ap-alert-border);
+}
+
+/* Details panel ----------------------------------------------------- */
+.ap-details {
+  display: grid;
+  gap: var(--ap-space-4);
+}
+
+.ap-info {
+  padding: var(--ap-space-4);
+  background: var(--ap-surface-sunken);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-control);
+}
+
+.ap-info-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ap-space-3);
+  padding-bottom: var(--ap-space-4);
+  margin-bottom: var(--ap-space-4);
+  border-bottom: 1px solid var(--ap-border);
+}
+
+.ap-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--ap-space-4) var(--ap-space-5);
+  margin: 0;
+}
+
+.ap-field {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+}
+
+.ap-field--wide {
+  grid-column: 1 / -1;
+}
+
+.ap-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ap-ink-muted);
+}
+
+.ap-value {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ap-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.ap-value--text {
+  font-weight: 500;
+  white-space: pre-wrap;
+}
+
+.ap-plate {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--ap-navy);
+  overflow-wrap: anywhere;
+}
+
+.ap-actions {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: var(--ap-space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-btn,
+  .ap-input,
+  .ap-table tbody tr.ap-row td {
+    transition: none;
+  }
+
+  .ap-btn:active:not(:disabled) {
+    transform: none;
+  }
+}

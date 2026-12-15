@@ -5,6 +5,9 @@ import { Autocomplete, TextField } from "@mui/material";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
+// Visual only: the item table shows at least this many lines
+const MIN_ITEM_ROWS = 5;
+
 // Utility for showing dialogs
 const showDialog = async (options) => {
   if (window.electronAPI && window.electronAPI.showMessageBox) {
@@ -553,48 +556,49 @@ function Billing() {
   };
 
   return (
-    <div className="pos-container">
-      <div className="main-container">
+    <div className="billing">
+      <div className="billing-layout">
+      <div className="billing-main">
         {/* Customer Info */}
-        <div className="info-bar">
-          <div className="info-bar1">
-            <label className="info-labal">Customer Name:</label>
+        <section className="billing-panel billing-customer" aria-label="Customer details">
+          <div className="billing-field">
+            <label className="billing-label" htmlFor="billing-customer-name">Customer Name:</label>
             <input
+              id="billing-customer-name"
               type="text"
-              className="info-input"
+              className="billing-input"
               placeholder="Enter Customer Name"
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
             />
           </div>
-          <div className="info-bar1">
-            <label className="info-labal"> Vehicle Number :</label>
+          <div className="billing-field">
+            <label className="billing-label" htmlFor="billing-vehicle-number"> Vehicle Number :</label>
             <input
+              id="billing-vehicle-number"
               type="text"
-              className="info-input"
+              className="billing-input"
               placeholder="Enter Number Plate"
               value={customerNumPlate}
               onChange={(e) => setNumberPlate(e.target.value.toUpperCase())}
-              style={{ marginLeft: "16px" }}
             />
           </div>
-          <div className="info-bar1">
-            <label className="info-labal">Mobile Number:</label>
+          <div className="billing-field">
+            <label className="billing-label" htmlFor="billing-mobile-number">Mobile Number:</label>
             <input
+              id="billing-mobile-number"
               type="text"
-              className="info-input"
+              className="billing-input"
               placeholder="Enter Mobile Number"
               value={customerTelephone}
               onChange={(e) => setCustomerTelephone(e.target.value)}
-              style={{ marginLeft: "8px" }}
             />
           </div>
-        </div>
+        </section>
 
         {/* Product Section */}
-        <div className="item-table-container">
-          <div className="search-bar" style={{ width: "100%" }}>
-          
+        <section className="billing-panel" aria-label="Items">
+          <div className="billing-search">
             <Autocomplete
               disablePortal
               freeSolo={false}
@@ -635,10 +639,9 @@ function Billing() {
               )}
             />
 
-
-
             <button
-              className="search-btn"
+              type="button"
+              className="billing-btn billing-btn--primary billing-btn--add"
               onClick={() => {
                 const [firstMatch] = filteredOptions;
                 if (firstMatch) handleAddProduct(firstMatch);
@@ -648,64 +651,78 @@ function Billing() {
             </button>
           </div>
 
-          <table className="pos-table">
+          <div className="billing-table-scroll">
+          <table className="billing-table">
             <thead>
               <tr>
-                <th>Barcode</th>
-                <th>Name</th>
-                <th>Unit Price</th>
-                <th>Discount</th>
-                <th>Quantity</th>
-                <th>Total</th>
-                <th>Action</th>
+                <th scope="col">Barcode</th>
+                <th scope="col">Name</th>
+                <th scope="col" className="is-num">Unit Price</th>
+                <th scope="col" className="is-num">Discount</th>
+                <th scope="col" className="is-num">Quantity</th>
+                <th scope="col" className="is-num">Total</th>
+                <th scope="col" className="is-action">Action</th>
               </tr>
             </thead>
             <tbody>
               {products.map((item, i) => (
-                <tr key={i}>
-                  <td>{item.barcode}</td>
-                  <td>{item.name}</td>
-                  <td>
-                    Rs.
+                <tr
+                  key={i}
+                  className={item.barcode === "" ? "is-placeholder" : undefined}
+                >
+                  <td className="is-code">{item.barcode}</td>
+                  <td className="is-name">{item.name}</td>
+                  <td className="is-num">
+                    <span className="billing-money">
+                    <span className="billing-money-prefix">Rs.</span>
                     <input
                       type="number"
+                      aria-label={`Unit Price ${item.name}`.trim()}
                       value={item.price}
                       onChange={(e) =>
                         handleUpdateProduct(i, "price", e.target.value)
                       }
                       min="0"
                     />
+                    </span>
                   </td>
-                  <td>
-                    Rs.
+                  <td className="is-num">
+                    <span className="billing-money">
+                    <span className="billing-money-prefix">Rs.</span>
                     <input
                       type="number"
+                      aria-label={`Discount ${item.name}`.trim()}
                       value={item.discount}
                       onChange={(e) =>
                         handleUpdateProduct(i, "discount", e.target.value)
                       }
                       min="0"
                     />
+                    </span>
                   </td>
-                  <td>
+                  <td className="is-num">
                     <input
                       type="number"
+                      className="billing-qty"
+                      aria-label={`Quantity ${item.name}`.trim()}
                       value={item.quantity}
                       onChange={(e) =>
                         handleUpdateProduct(i, "quantity", e.target.value)
                       }
                     />
                   </td>
-                  <td>
+                  <td className="is-num is-total">
                     Rs.
                     {(
                       (item.price || 0) * (item.quantity || 0) -
                       (item.discount || 0) * (item.quantity || 0)
                     ).toFixed(2)}
                   </td>
-                  <td>
+                  <td className="is-action">
                     <button
-                      className="delete-btn"
+                      type="button"
+                      className="billing-btn billing-btn--danger billing-btn--sm"
+                      aria-label={`Delete ${item.name}`.trim()}
                       onClick={() => handleDelete(i)}
                     >
                       Delete
@@ -713,100 +730,146 @@ function Billing() {
                   </td>
                 </tr>
               ))}
+              {/* Faint ruled lines so the table keeps a steady height */}
+              {Array.from(
+                { length: Math.max(0, MIN_ITEM_ROWS - products.length) },
+                (_, i) => (
+                  <tr key={`filler-${i}`} className="is-filler" aria-hidden="true">
+                    <td colSpan={7} />
+                  </tr>
+                )
+              )}
             </tbody>
           </table>
+          </div>
 
-          <div className="totals">
-            <div>Total Item Price: Rs.{totalItemPrice.toFixed(2)}</div>
-            <div>Discount: Rs.{itemDiscount.toFixed(2)}</div>
+          <div className="billing-subtotals">
+            <div>Total Item Price: <span className="num">Rs.{totalItemPrice.toFixed(2)}</span></div>
+            <div>Discount: <span className="num">Rs.{itemDiscount.toFixed(2)}</span></div>
             <div>
-              <strong>Final Item Price: Rs.{finalItemPrice.toFixed(2)}</strong>
+              <strong>Final Item Price: <span className="num">Rs.{finalItemPrice.toFixed(2)}</span></strong>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* Service Section */}
         {services.length > 0 && (
-          <div className="service-table-container">
-            <table className="pos-table">
+          <section className="billing-panel" aria-label="Services">
+            <div className="billing-table-scroll">
+            <table className="billing-table">
               <thead>
                 <tr>
-                  <th>Service Code</th>
-                  <th>Name</th>
-                  <th>Employee</th>
-                  <th>Price</th>
+                  <th scope="col">Service Code</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Employee</th>
+                  <th scope="col" className="is-num">Price</th>
                 </tr>
               </thead>
               <tbody>
                 {services.map((service, i) => (
                   <tr key={i}>
-                    <td>{service.serviceCode}</td>
-                    <td>{service.name}</td>
+                    <td className="is-code">{service.serviceCode}</td>
+                    <td className="is-name">{service.name}</td>
                     <td>{service.employee}</td>
-                    <td>
-                      Rs.
+                    <td className="is-num">
+                      <span className="billing-money">
+                      <span className="billing-money-prefix">Rs.</span>
                       <input
                         type="number"
+                        aria-label={`Price ${service.name}`.trim()}
                         value={service.price}
                         onChange={(e) =>
                           handleServiceChange(i, "price", e.target.value)
                         }
                       />
+                      </span>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
 
-            <div className="totals">
-              <div>Total Service Price: Rs.{totalServicePrice.toFixed(2)}</div>
-              <div>Discount: Rs.{totalServiceDiscount.toFixed(2)}</div>
+            <div className="billing-subtotals">
+              <div>Total Service Price: <span className="num">Rs.{totalServicePrice.toFixed(2)}</span></div>
+              <div>Discount: <span className="num">Rs.{totalServiceDiscount.toFixed(2)}</span></div>
               <div>
                 <strong>
-                  Final Service Price: Rs.{finalServicePrice.toFixed(2)}
+                  Final Service Price: <span className="num">Rs.{finalServicePrice.toFixed(2)}</span>
                 </strong>
               </div>
             </div>
-          </div>
+          </section>
         )}
+      </div>
 
+      <aside className="billing-summary" aria-label="Bill summary">
         {/* Final Total */}
-        <div className="totals" style={{ backgroundColor: "lightpink" }}>
-          <div>Total Bill: Rs.{totalBill.toFixed(2)}</div>
-          <div>
-            Discount: Rs.
+        <div className="billing-panel billing-totals">
+          <div className="billing-totals-row">
+            <span>Total Bill:</span>
+            <span className="num">Rs.{totalBill.toFixed(2)}</span>
+          </div>
+          <div className="billing-totals-row">
+            <label htmlFor="billing-bill-discount">Discount:</label>
+            <span className="billing-money">
+            <span className="billing-money-prefix">Rs.</span>
             <input
+              id="billing-bill-discount"
               type="number"
-              className="discount-input"
               value={discount}
               onChange={(e) => setDiscount(e.target.value)}
               min="0"
             />
+            </span>
           </div>
-          <div>
-            <strong>Final Bill: Rs.{finalBill.toFixed(2)}</strong>
+          <div className="billing-final">
+            <span className="billing-final-label">Final Bill:</span>
+            <strong className="billing-final-value">Rs.{finalBill.toFixed(2)}</strong>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="footer">
-          <button className="submit-btn" onClick={handleSave}>
-            Save
-          </button>
-          <button className="print-btn-bill" onClick={handlePrintAndSave}>
+        <div className="billing-panel billing-actions">
+          <button
+            type="button"
+            className="billing-btn billing-btn--success billing-btn--lg"
+            onClick={handlePrintAndSave}
+          >
             Print & Save
           </button>
-          <button className="cancel-btn" onClick={handleCancel}>
-            Cancel
+          <button
+            type="button"
+            className="billing-btn billing-btn--primary"
+            onClick={handleSave}
+          >
+            Save
           </button>
-
-          <button className="hold-btn" onClick={handleHold}>
+          <button
+            type="button"
+            className="billing-btn billing-btn--secondary"
+            onClick={handleHold}
+          >
             Hold
           </button>
-          <button className="hold-bills-btn" onClick={() => navigate("hold")}>
+          <button
+            type="button"
+            className="billing-btn billing-btn--secondary"
+            onClick={() => navigate("hold")}
+          >
             Hold Bills
           </button>
+          <div className="billing-actions-cancel">
+            <button
+              type="button"
+              className="billing-btn billing-btn--danger"
+              onClick={handleCancel}
+            >
+              Cancel
+            </button>
+          </div>
         </div>
+      </aside>
       </div>
     </div>
   );
