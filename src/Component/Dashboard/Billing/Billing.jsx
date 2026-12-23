@@ -169,10 +169,10 @@ function Billing() {
           item.product.brand,
         ].map(normalizeSearchText);
 
-        // Root cause: the old search joined barcode, name, and brand into one
-        // string, so a multi-word query could be satisfied by unrelated
-        // fragments spread across different fields. The fix keeps fields
-        // separate and requires every search word to match the same field.
+        // Every search word must match within the same field. Joining the
+        // fields into one string would let a multi-word query match fragments
+        // from different fields. (Stale rows in the list were a rendering
+        // issue, fixed with getOptionKey below, not a filter issue.)
         return searchableFields.some((field) =>
           searchWords.every((word) => field.includes(word))
         );
@@ -609,6 +609,9 @@ function Billing() {
                 const { product, sellPrice } = item;
                 return `${product.barCode} - ${product.name} - Rs.${sellPrice} - ${product.brand}`;
               }}
+              // MUI keys rows by label by default. Stock records of one product
+              // at one price share a label, and duplicate keys left stale rows.
+              getOptionKey={(option) => option.id}
               isOptionEqualToValue={(option, value) =>
                 Boolean(option && value && option.id === value.id)
               }
