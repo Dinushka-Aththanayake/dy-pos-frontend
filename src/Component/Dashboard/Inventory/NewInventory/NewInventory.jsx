@@ -1,28 +1,21 @@
-import React, { useState } from "react";
+import { useRef, useState } from "react";
 import "./NewInventory.css";
-import axios from "axios";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useNavigate } from "react-router-dom";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-
-// Utility for showing dialogs
-const showDialog = async (options) => {
-  if (window.electronAPI && window.electronAPI.showMessageBox) {
-    await window.electronAPI.showMessageBox(options);
-  } else {
-    window.alert(options.message || options.title || "");
-  }
-};
+import { showDialog } from "../../../../dialogs";
+import { parseMoney, postJson } from "../../../../posApi";
 
 const NewInventory = () => {
   const navigate = useNavigate();
-  const token = localStorage.getItem("access_token");
+  const [saving, setSaving] = useState(false);
+  // Locks at once; the disabled button only appears after the next redraw
+  const savingRef = useRef(false);
   const [inventories, setInventories] = useState([
     {
       barcode: "",
       buyPrice: "",
       sellPrice: "",
+      wholesalePrice: "",
       quantity: "",
       supplierName: "",
       supplierPhone: "",
@@ -42,6 +35,7 @@ const NewInventory = () => {
         barcode: "",
         buyPrice: "",
         sellPrice: "",
+        wholesalePrice: "",
         quantity: "",
         supplierName: "",
         supplierPhone: "",
@@ -61,6 +55,7 @@ const NewInventory = () => {
         barcode: "",
         buyPrice: "",
         sellPrice: "",
+        wholesalePrice: "",
         quantity: "",
         supplierName: "",
         supplierPhone: "",
@@ -70,26 +65,40 @@ const NewInventory = () => {
   };
 
   const saveInventories = async () => {
-    const token = localStorage.getItem("access_token");
+    if (savingRef.current) return;
 
+    // Check every row before saving the first one
+    const badRow = inventories.findIndex(
+      (item) => parseMoney(item.wholesalePrice) === undefined
+    );
+    if (badRow !== -1) {
+      await showDialog({
+        type: "error",
+        title: "Check the details",
+        message: `Row ${badRow + 1}: enter a valid wholesale price, or leave it empty to use the retail price.`,
+      });
+      return;
+    }
+
+    savingRef.current = true;
+    setSaving(true);
+    const unsaved = [...inventories];
     try {
-      for (const item of inventories) {
-        const payload = {
+      while (unsaved.length > 0) {
+        const item = unsaved[0];
+        const sellPrice = parseFloat(item.sellPrice);
+        await postJson("/inventories/create", {
           barCode: parseInt(item.barcode),
           buyPrice: parseFloat(item.buyPrice),
-          sellPrice: parseFloat(item.sellPrice),
+          sellPrice,
+          // Empty wholesale price: save the retail price as the wholesale price
+          wholesaleSellPrice: parseMoney(item.wholesalePrice) ?? sellPrice,
           supplierName: item.supplierName,
           supplierTelephone: item.supplierPhone,
           buyQuantity: parseFloat(item.quantity),
           branchId: 1,
-        };
-
-        await axios.post(`${API_BASE_URL}/inventories/create`, payload, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
         });
+        unsaved.shift();
       }
 
       await showDialog({
@@ -97,13 +106,26 @@ const NewInventory = () => {
         message: "Inventories saved successfully!",
       });
       cancelInventories();
-      navigate("/inventory");
     } catch (error) {
       console.error("Error saving inventories:", error);
+      const savedCount = inventories.length - unsaved.length;
+      // Keep only the unsaved rows, so saving again does not add stock twice
+      setInventories(unsaved);
+      savingRef.current = false;
+      setSaving(false);
       await showDialog({
         type: "error",
         title: "Save Failed",
-        message: "Failed to save inventories.",
+        message: [
+          savedCount > 0 &&
+            `${savedCount} row(s) were saved and removed from this list.`,
+          `Barcode ${unsaved[0].barcode || "(empty)"} was not saved:`,
+          error.message,
+          error.status === 0 &&
+            "Check the Inventory list before saving it again, because the server may have saved it.",
+        ]
+          .filter(Boolean)
+          .join("\n"),
       });
     }
   };
@@ -126,6 +148,7 @@ const NewInventory = () => {
           width: "100%",
         }}
       >
+        <fieldset className="new-inventory-fieldset" disabled={saving}>
         <table
           className="inventory-table"
           style={{
@@ -140,6 +163,7 @@ const NewInventory = () => {
               <th>Barcode</th>
               <th>Buy Price</th>
               <th>Sell Price</th>
+              <th>Wholesale Price</th>
               <th>Quantity</th>
               <th>Supplier Name</th>
               <th>Supplier Phone</th>
@@ -189,6 +213,22 @@ const NewInventory = () => {
                   </div>
                 </td>
                 <td>
+                  <div className="input-wrapper">
+                    <span className="prefix">Rs.</span>
+                    <input
+                      className="newinventory-input"
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="Retail price"
+                      title="Leave empty to use the retail price"
+                      value={item.wholesalePrice}
+                      onChange={(e) =>
+                        handleChange(index, "wholesalePrice", e.target.value)
+                      }
+                    />
+                  </div>
+                </td>
+                <td>
                   <input
                     className="newinventory-input"
                     type="number"
@@ -221,22 +261,23 @@ const NewInventory = () => {
                 <td className="delete-cell">
                   <DeleteIcon
                     className="delete-icon"
-                    onClick={() => deleteInventoryRow(index)}
+                    onClick={() => !saving && deleteInventoryRow(index)}
                   />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        </fieldset>
 
         <div className="inventory-button-group">
-          <button onClick={addInventoryRow} className="add-btn3">
+          <button onClick={addInventoryRow} className="add-btn3" disabled={saving}>
             Add Row
           </button>
-          <button onClick={saveInventories} className="save-btn3">
-            Save
+          <button onClick={saveInventories} className="save-btn3" disabled={saving}>
+            {saving ? "Saving..." : "Save"}
           </button>
-          <button onClick={cancelInventories} className="cancel-btn3">
+          <button onClick={cancelInventories} className="cancel-btn3" disabled={saving}>
             Cancel
           </button>
         </div>

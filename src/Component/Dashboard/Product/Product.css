@@ -7,3 +7,17 @@
     padding: 12px;
     border-bottom: 1px solid #99ccff
 }
+
+.product-form-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 15px;
+    color: #003366;
+}
+
+.inventory-form .submit-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}

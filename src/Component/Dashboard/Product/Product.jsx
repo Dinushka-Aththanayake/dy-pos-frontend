@@ -1,19 +1,15 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect, useRef } from "react";
 import "./Product.css";
 import TextField from "@mui/material/TextField";
 import Autocomplete from "@mui/material/Autocomplete";
 
+import { showConfirm, showDialog } from "../../../dialogs";
+import { getJson, isAdmin, parseWholeNumber, postJson } from "../../../posApi";
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
-// Utility for showing dialogs
-const showDialog = async (options) => {
-  if (window.electronAPI && window.electronAPI.showMessageBox) {
-    await window.electronAPI.showMessageBox(options);
-  } else {
-    window.alert(options.message || options.title || "");
-  }
-};
+// The largest number the database can store as a barcode
+const MAX_BARCODE = 2147483647;
 
 function Product() {
   const [products, setProducts] = useState([]);
@@ -22,10 +18,16 @@ function Product() {
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [brand, setBrand] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
-  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
+  // Locks at once; the disabled button only appears after the next redraw
+  const savingRef = useRef(false);
+  // null = the form creates a new product, otherwise it edits this product
+  const [editingProduct, setEditingProduct] = useState(null);
+  const admin = isAdmin();
   const token = localStorage.getItem("access_token");
 
   const filterProduct = products.filter((product) => {
@@ -35,24 +37,17 @@ function Product() {
     return matchesSearch;
   });
 
+  const loadProducts = () => {
+    setLoading(true);
+    setLoadError("");
+    getJson("/products/search")
+      .then((data) => setProducts(Array.isArray(data) ? data : []))
+      .catch((error) => setLoadError(error.message))
+      .finally(() => setLoading(false));
+  };
+
   useEffect(() => {
-    fetch(`${API_BASE_URL}/products/search`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((response) => response.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setProducts(data);
-        } else {
-          console.error("Unexpected response format: " + JSON.stringify(data));
-          setProducts([]);
-        }
-      })
-      .catch((error) => console.error("Error fetching products!", error));
+    loadProducts();
 
     fetch(`${API_BASE_URL}/products/categories`, {
       method: "GET",
@@ -81,7 +76,126 @@ function Product() {
       .catch((error) => console.error("Error fetching brands!", error));
   }, []);
 
+  const fillForm = (product) => {
+    setEditingProduct(product);
+    setBarCode(product ? String(product.barCode) : "");
+    setName(product?.name ?? "");
+    setCategory(product?.category ?? "");
+    setBrand(product?.brand ?? "");
+  };
+
+  // Only the changed fields. The barcode finds the product, so a changed
+  // barcode is sent separately as newBarCode.
+  const getProductChanges = () => {
+    const changes = {};
+    if (barCode.trim() !== String(editingProduct.barCode)) {
+      changes.newBarCode = parseWholeNumber(barCode);
+    }
+    Object.entries({ name, category, brand }).forEach(([field, value]) => {
+      if (value.trim() !== (editingProduct[field] ?? "").trim()) {
+        changes[field] = value.trim();
+      }
+    });
+    return changes;
+  };
+
+  const hasUnsaved = editingProduct
+    ? Object.keys(getProductChanges()).length > 0
+    : Boolean(barCode || name || category || brand);
+
+  const switchForm = async (product) => {
+    if (saving) return;
+    if (product && product.barCode === editingProduct?.barCode) return;
+    if (
+      hasUnsaved &&
+      !(await showConfirm({
+        title: "Discard changes",
+        message: "Discard the details you have not saved?",
+      }))
+    ) {
+      return;
+    }
+    fillForm(product);
+  };
+
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    if (savingRef.current) return;
+    if (!name.trim() || !category.trim() || !brand.trim()) {
+      await showDialog({
+        type: "error",
+        title: "Missing Fields",
+        message: "Name, category and brand cannot be empty.",
+      });
+      return;
+    }
+    const changes = getProductChanges();
+    const { newBarCode } = changes;
+    const barCodeChanged = "newBarCode" in changes;
+    if (barCodeChanged && !(newBarCode >= 1 && newBarCode <= MAX_BARCODE)) {
+      await showDialog({
+        type: "error",
+        title: "Check the barcode",
+        message: `The barcode must be a whole number from 1 to ${MAX_BARCODE}.`,
+      });
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      if (barCodeChanged) {
+        // Ask the server, because another user may have added this barcode.
+        // It checks once more when saving.
+        const matches = await getJson(`/products/search?barCode=${newBarCode}`);
+        const usedBy = Array.isArray(matches)
+          ? matches.find((product) => Number(product.barCode) === newBarCode)
+          : null;
+        if (usedBy) {
+          await showDialog({
+            type: "error",
+            title: "Barcode already exists",
+            message: `Barcode ${newBarCode} already exists. It is used by ${usedBy.name}.`,
+          });
+          return;
+        }
+        const confirmed = await showConfirm({
+          title: "Change barcode",
+          message: `Change the barcode from ${editingProduct.barCode} to ${newBarCode}? Its stock, old bills and reports will show the new barcode.`,
+        });
+        if (!confirmed) return;
+      }
+      const updated = await postJson("/products/update", {
+        barCode: Number(editingProduct.barCode),
+        ...changes,
+      });
+      const product = { ...editingProduct, ...updated };
+      setProducts((prev) =>
+        prev.map((row) => (row.barCode === editingProduct.barCode ? product : row))
+      );
+      fillForm(product);
+      // An older backend ignores newBarCode without an error
+      if (barCodeChanged && Number(product.barCode) !== newBarCode) {
+        throw new Error(
+          "The barcode was not changed. The backend needs to be updated first."
+        );
+      }
+      await showDialog({ type: "info", message: "Product updated successfully!" });
+    } catch (error) {
+      await showDialog({
+        type: "error",
+        title: "Update Failed",
+        message: error.message,
+      });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
   const handleConfirm = async (e) => {
+    // Without this first, the page reloads and the typed details are lost
+    e.preventDefault();
+    if (savingRef.current) return;
     if (!barCode || !name || !category || !brand) {
       await showDialog({
         type: "error",
@@ -90,8 +204,9 @@ function Product() {
       });
       return;
     }
-    e.preventDefault();
     const requestData = { barCode, name, category, brand };
+    savingRef.current = true;
+    setSaving(true);
     try {
       const response = await fetch(`${API_BASE_URL}/products/create`, {
         method: "POST",
@@ -142,6 +257,9 @@ function Product() {
         title: "Error",
         message: msg || "Error creating product. Please try again.",
       });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -209,10 +327,37 @@ function Product() {
                   </tr>
                 </thead>
                 <tbody>
+                  {(loading || loadError || filterProduct.length === 0) && (
+                    <tr>
+                      <td colSpan={4} className="inventory-message">
+                        {loading && "Loading products..."}
+                        {!loading && loadError && (
+                          <span role="alert">
+                            {loadError}{" "}
+                            <button type="button" onClick={loadProducts}>
+                              Try again
+                            </button>
+                          </span>
+                        )}
+                        {!loading &&
+                          !loadError &&
+                          (products.length === 0
+                            ? "No products yet."
+                            : "No products match this search.")}
+                      </td>
+                    </tr>
+                  )}
                   {filterProduct.map((item) => (
                     <tr
                       key={item.barCode}
-                      style={{ backgroundColor: "#e6f2ff" }}
+                      onClick={admin ? () => switchForm(item) : undefined}
+                      style={{
+                        backgroundColor:
+                          item.barCode === editingProduct?.barCode
+                            ? "#b9dcff"
+                            : "#e6f2ff",
+                        cursor: admin ? "pointer" : undefined,
+                      }}
                     >
                       <td>{item.barCode}</td>
                       <td>{item.name}</td>
@@ -228,6 +373,25 @@ function Product() {
           <div className="form-section-inventory">
             <div className="image-placeholder">Image</div>
             <form className="inventory-form">
+              {admin && (
+                <div className="product-form-head">
+                  <strong>{editingProduct ? "Edit product" : "New product"}</strong>
+                  {editingProduct ? (
+                    <button
+                      type="button"
+                      className="inventory-edit-cancel"
+                      disabled={saving}
+                      onClick={() => switchForm(null)}
+                    >
+                      New product
+                    </button>
+                  ) : (
+                    <small className="inventory-muted">
+                      Click a product in the list to edit it.
+                    </small>
+                  )}
+                </div>
+              )}
               <div className="form-group2">
                 <label>Barcode:</label>
                 <TextField
@@ -293,10 +457,11 @@ function Product() {
               <button
                 className="submit-btn"
                 type="submit"
-                onClick={handleConfirm}
+                onClick={editingProduct ? handleUpdate : handleConfirm}
+                disabled={saving || Boolean(editingProduct && !hasUnsaved)}
                 style={{ marginTop: "15px", float: "right" }}
               >
-                Create
+                {saving ? "Saving..." : editingProduct ? "Save" : "Create"}
               </button>
             </form>
           </div>
