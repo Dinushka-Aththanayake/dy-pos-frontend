@@ -14,6 +14,7 @@ import TimelineIcon from "@mui/icons-material/Timeline";
 import CategoryIcon from "@mui/icons-material/Category";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import PaidIcon from "@mui/icons-material/Paid";
+import PeopleIcon from "@mui/icons-material/People";
 import { ReactRouterAppProvider } from "@toolpad/core/react-router";
 import { DashboardLayout } from "@toolpad/core/DashboardLayout";
 import { PageContainer } from "@toolpad/core/PageContainer";
@@ -28,6 +29,8 @@ import Payout from "./Component/Dashboard/Payout/Payout";
 import Salary from "./Component/Dashboard/Report/Salary/Salary";
 import Sales from "./Component/Dashboard/Report/Sales/Sales";
 import Product from "./Component/Dashboard/Product/Product";
+import Customers from "./Component/Dashboard/Customers/Customers";
+import CustomerDetails from "./Component/Dashboard/Customers/CustomerDetails/CustomerDetails";
 import { createHashRouter, Outlet } from "react-router";
 import { RouterProvider } from "react-router";
 import Footer from "./Component/Dashboard/Footer/Footer";
@@ -89,6 +92,7 @@ const NAVIGATION = [
   },
   { segment: "billing", title: "Billing", icon: <ShoppingCartIcon /> },
   { segment: "history", title: "Billing History", icon: <HistoryIcon /> },
+  { segment: "customers", title: "Customers", icon: <PeopleIcon /> },
   { segment: "payout", title: "Payout", icon: <PaidIcon /> },
   { segment: "appoinment", title: "Appoinment", icon: <DashboardIcon /> },
   { segment: "jobcard", title: "Jobcards", icon: <TaskIcon /> },
@@ -285,6 +289,27 @@ export const router = createHashRouter([
             <Product />
           </ProtectedRoute>
         ),
+      },
+      {
+        path: "customers",
+        children: [
+          {
+            path: "",
+            element: (
+              <ProtectedRoute allowedRoles={["admin", "worker"]}>
+                <Customers />
+              </ProtectedRoute>
+            ),
+          },
+          {
+            path: ":customerId",
+            element: (
+              <ProtectedRoute allowedRoles={["admin", "worker"]}>
+                <CustomerDetails />
+              </ProtectedRoute>
+            ),
+          },
+        ],
       },
       {
         path: "employee",

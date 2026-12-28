@@ -138,6 +138,53 @@ body {
     transition: border-color 0.3s ease-in-out;
 }
 
+/* Stock editing */
+.form-group11 select {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #003366;
+    border-radius: 5px;
+    background-color: #f0f8ff;
+    font-size: 16px;
+    box-sizing: border-box;
+}
+
+.inventory-muted {
+    color: #4f6377;
+}
+
+.inventory-table td.inventory-message,
+.inventory-table1 td.inventory-message {
+    padding: 24px;
+    text-align: center;
+}
+
+.inventory-edit-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.inventory-edit-btn,
+.inventory-edit-cancel {
+    padding: 10px 20px;
+    border: 1px solid #4682b4;
+    border-radius: 5px;
+    background-color: #4682b4;
+    color: white;
+}
+
+.inventory-edit-cancel {
+    background-color: white;
+    color: #2f5f88;
+}
+
+.inventory-edit-btn:disabled,
+.inventory-edit-cancel:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 .form-group11 input:focus {
     outline: none;
     border-color: #0056b3;

@@ -1,12 +1,30 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./Billing.css";
 import { Autocomplete, TextField } from "@mui/material";
+import { getJson, postJson } from "../../../posApi";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 // Visual only: the item table shows at least this many lines
 const MIN_ITEM_ROWS = 5;
+
+// Customer matches shown under the name field
+const MAX_CUSTOMER_MATCHES = 50;
+
+// Keeps letters of every language, so Sinhala and Tamil names can be found
+const normalizeCustomerText = (value) =>
+  String(value ?? "")
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
+
+const getCustomerLabel = (customer) =>
+  [customer.name, customer.numPlate, customer.telephone]
+    .filter(Boolean)
+    .join(" - ");
+
+const getDigits = (value) => String(value ?? "").replace(/\D/g, "");
 
 // Utility for showing dialogs
 const showDialog = async (options) => {
@@ -60,6 +78,14 @@ function Billing() {
   const [customerName, setCustomerName] = useState(
     jobcard?.customerName || bill?.customerName || ""
   );
+
+  // Saved customers for the name search, and the one this bill belongs to
+  const [customers, setCustomers] = useState([]);
+  const [linkedCustomer, setLinkedCustomer] = useState(holdbill?.customer || null);
+  const [customerListOpen, setCustomerListOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // Locks at once; the disabled buttons only appear after the next redraw
+  const savingRef = useRef(false);
 
   const [products, setProducts] = useState(
     bill?.items?.map((item) => ({
@@ -115,12 +141,18 @@ function Billing() {
         else setInventory([]);
       })
       .catch((err) => console.error("Inventory fetch error:", err));
+
+    // Billing must keep working without this list, so errors are only logged
+    getJson("/customers/search?isActive=true")
+      .then((data) => setCustomers(Array.isArray(data) ? data : []))
+      .catch((err) => console.error("Customer fetch error:", err));
   }, []);
 
   const resetForm = () => {
     setCustomerName("");
     setCustomerTelephone("");
     setNumberPlate("");
+    setLinkedCustomer(null);
     setProducts([
       {
         barcode: "",
@@ -188,6 +220,108 @@ function Billing() {
     if (!trimmedSearchTerm) return [];
     return filter(options, { inputValue: trimmedSearchTerm });
   }, [filter, options, trimmedSearchTerm]);
+
+  // Same rule as the item search: every word must match within one field
+  const customerMatches = useMemo(() => {
+    const words = normalizeCustomerText(customerName).split(" ").filter(Boolean);
+    if (words.length === 0) return [];
+    return customers
+      .filter((customer) =>
+        [customer.name, customer.numPlate, customer.telephone]
+          .map(normalizeCustomerText)
+          .some((field) => words.every((word) => field.includes(word)))
+      )
+      .slice(0, MAX_CUSTOMER_MATCHES);
+  }, [customers, customerName]);
+
+  const handleSelectCustomer = (customer) => {
+    setLinkedCustomer(customer);
+    setCustomerName(customer.name);
+    setCustomerTelephone(customer.telephone);
+    setNumberPlate(customer.numPlate || "");
+    setCustomerListOpen(false);
+  };
+
+  const handleCustomerNameInput = (value) => {
+    setCustomerName(value);
+    setCustomerListOpen(Boolean(value.trim()));
+    if (linkedCustomer) {
+      // A different name means a different customer, so do not keep the old
+      // customer's phone and vehicle on this bill
+      if (customerTelephone === linkedCustomer.telephone) setCustomerTelephone("");
+      if (customerNumPlate === (linkedCustomer.numPlate || "")) setNumberPlate("");
+      setLinkedCustomer(null);
+    }
+  };
+
+  // Finds the customer for this bill by phone number, or creates a new one.
+  // Returns null for a walk-in bill. A problem here must never stop a sale.
+  const resolveCustomerId = async () => {
+    if (linkedCustomer) return linkedCustomer.id;
+
+    const telephone = customerTelephone.replace(/[\s-]/g, "");
+    const name = customerName.trim();
+    if (!name || telephone.length < 7 || telephone.length > 20) return null;
+
+    try {
+      const hasSameNumber = (customer) =>
+        getDigits(customer.telephone) === getDigits(telephone);
+      let found = customers.find(hasSameNumber);
+      if (!found) {
+        const matches = await getJson(
+          `/customers/search?search=${encodeURIComponent(telephone)}`
+        );
+        found = Array.isArray(matches) ? matches.find(hasSameNumber) : null;
+      }
+      // The server does not accept bills for inactive customers
+      if (found) return found.isActive ? found.id : null;
+
+      const numPlate = customerNumPlate.trim();
+      const created = await postJson("/customers/create", {
+        name,
+        telephone,
+        ...(numPlate && numPlate.length <= 20 && { numPlate }),
+      });
+      setCustomers((current) => [...current, created]);
+      return created.id;
+    } catch (error) {
+      console.error("Customer was not linked to the bill:", error);
+      return null;
+    }
+  };
+
+  const checkCustomerDetails = async () => {
+    if (
+      customerName.trim() &&
+      (customerTelephone.trim() || customerNumPlate.trim())
+    ) {
+      return true;
+    }
+    await showDialog({
+      type: "error",
+      title: "Missing Fields",
+      message:
+        "Please enter the customer name, and a mobile number or vehicle number.",
+    });
+    return false;
+  };
+
+  const getBillError = (data) =>
+    [data?.message].flat().filter(Boolean).join("\n") ||
+    "Failed to create/update bill";
+
+  // Runs one save at a time, so a double click cannot make two bills
+  const runOnce = async (action) => {
+    if (savingRef.current) return undefined;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      return await action();
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
 
   const handleAddProduct = (product) => {
     if (!product && !selectedProduct) return;
@@ -309,19 +443,14 @@ function Billing() {
   const totalBill = finalItemPrice + finalServicePrice;
   const finalBill = totalBill - parseFloat(discount || 0);
 
-  const handleSave = async () => {
-    if (!customerName && (!customerNumPlate || !customerTelephone)) {
-      await showDialog({
-        type: "error",
-        title: "Missing Fields",
-        message: "Please enter customer details",
-      });
-      return;
-    }
+  const saveBill = async () => {
+    if (!(await checkCustomerDetails())) return;
 
     try {
       const jobCardId = jobcard?.id || holdbill?.jobCard?.id || null;
       console.log("Job Card ID:", jobCardId);
+
+      const customerId = await resolveCustomerId();
 
       // 1. Create/Update bill
       const billRes = await fetch(`${API_BASE_URL}/bills/upsert`, {
@@ -335,6 +464,10 @@ function Billing() {
           customerName,
           customerTelephone,
           customerNumPlate,
+          customerId,
+          // Wholesale prices come with the billing phase; until then every
+          // bill here uses the retail price
+          saleType: "RETAIL",
           jobCardId: jobCardId || null,
           branchId: 1,
           discount: parseFloat(discount) || 0,
@@ -342,7 +475,7 @@ function Billing() {
       });
 
       const billData = await billRes.json();
-      if (!billRes.ok) throw new Error("Failed to create/update bill");
+      if (!billRes.ok) throw new Error(getBillError(billData));
       const billId = parseInt(billData.id);
       setBillId(billId); // Update state with new bill ID
       // 2. Upsert items
@@ -431,17 +564,12 @@ function Billing() {
     }
   };
 
-  const handleHold = async () => {
-    if (!customerName && (!customerNumPlate || !customerTelephone)) {
-      await showDialog({
-        type: "error",
-        title: "Missing Fields",
-        message: "Please enter customer details",
-      });
-      return;
-    }
+  const holdBill = async () => {
+    if (!(await checkCustomerDetails())) return;
 
     try {
+      const customerId = await resolveCustomerId();
+
       // 1. Create/Update bill
       const billRes = await fetch(`${API_BASE_URL}/bills/upsert`, {
         method: "POST",
@@ -454,6 +582,10 @@ function Billing() {
           customerName,
           customerTelephone,
           customerNumPlate,
+          customerId,
+          // Wholesale prices come with the billing phase; until then every
+          // bill here uses the retail price
+          saleType: "RETAIL",
           jobCardId: jobcard?.id || bill?.jobCard?.id || null,
           branchId: 1,
           discount: discount || "0.00",
@@ -461,7 +593,7 @@ function Billing() {
       });
 
       const billData = await billRes.json();
-      if (!billRes.ok) throw new Error("Failed to create/update bill");
+      if (!billRes.ok) throw new Error(getBillError(billData));
       const billId = parseInt(billData.id);
 
       // 2. Upsert items
@@ -524,6 +656,9 @@ function Billing() {
     }
   };
 
+  const handleSave = () => runOnce(saveBill);
+  const handleHold = () => runOnce(holdBill);
+
   const handleCancel = async () => {
     const confirm = await showConfirm({
       type: "warning",
@@ -537,15 +672,9 @@ function Billing() {
   };
 
   const handlePrintAndSave = async () => {
-    if (!customerName && (!customerNumPlate || !customerTelephone)) {
-      await showDialog({
-        type: "error",
-        title: "Missing Fields",
-        message: "Please enter customer details",
-      });
-      return;
-    }
     const billId = await handleSave();
+    // Not saved: stay here so the bill is not lost
+    if (!billId) return;
     console.log("Bill ID for printing:", billId);
     navigate("/history/show", {
       state: {
@@ -561,15 +690,48 @@ function Billing() {
       <div className="billing-main">
         {/* Customer Info */}
         <section className="billing-panel billing-customer" aria-label="Customer details">
-          <div className="billing-field">
-            <label className="billing-label" htmlFor="billing-customer-name">Customer Name:</label>
-            <input
+          <div className="billing-field billing-customer-search">
+            <label className="billing-label" htmlFor="billing-customer-name">
+              Customer Name:
+              {linkedCustomer && (
+                <span className="billing-linked"> Saved customer</span>
+              )}
+            </label>
+            <Autocomplete
               id="billing-customer-name"
-              type="text"
-              className="billing-input"
-              placeholder="Enter Customer Name"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
+              disablePortal
+              freeSolo
+              disableClearable
+              clearOnBlur={false}
+              options={customerMatches}
+              filterOptions={(matchingOptions) => matchingOptions}
+              getOptionLabel={(option) =>
+                typeof option === "string" ? option : getCustomerLabel(option)
+              }
+              getOptionKey={(option) => option.id}
+              value={null}
+              inputValue={customerName}
+              open={customerListOpen && customerMatches.length > 0}
+              onClose={() => setCustomerListOpen(false)}
+              onInputChange={(event, value, reason) => {
+                if (reason === "input") handleCustomerNameInput(value);
+              }}
+              onChange={(event, newValue) => {
+                // Enter on typed text gives plain text; keep it as a new name
+                if (newValue && typeof newValue !== "string") {
+                  handleSelectCustomer(newValue);
+                }
+              }}
+              renderInput={(params) => (
+                <div ref={params.InputProps.ref}>
+                  <input
+                    {...params.inputProps}
+                    type="text"
+                    className="billing-input"
+                    placeholder="Enter Customer Name"
+                  />
+                </div>
+              )}
             />
           </div>
           <div className="billing-field">
@@ -591,7 +753,11 @@ function Billing() {
               className="billing-input"
               placeholder="Enter Mobile Number"
               value={customerTelephone}
-              onChange={(e) => setCustomerTelephone(e.target.value)}
+              onChange={(e) => {
+                // The phone number identifies the customer
+                setCustomerTelephone(e.target.value);
+                setLinkedCustomer(null);
+              }}
             />
           </div>
         </section>
@@ -838,6 +1004,7 @@ function Billing() {
             type="button"
             className="billing-btn billing-btn--success billing-btn--lg"
             onClick={handlePrintAndSave}
+            disabled={saving}
           >
             Print & Save
           </button>
@@ -845,6 +1012,7 @@ function Billing() {
             type="button"
             className="billing-btn billing-btn--primary"
             onClick={handleSave}
+            disabled={saving}
           >
             Save
           </button>
@@ -852,6 +1020,7 @@ function Billing() {
             type="button"
             className="billing-btn billing-btn--secondary"
             onClick={handleHold}
+            disabled={saving}
           >
             Hold
           </button>

@@ -166,6 +166,21 @@ body {
   color: var(--b-ink-muted);
 }
 
+/* Customer name search */
+.billing-linked {
+  color: var(--b-success);
+}
+
+.billing-customer-search .MuiAutocomplete-option {
+  min-height: 44px;
+  font-family: inherit;
+  font-size: 15px;
+}
+
+.billing-customer-search .MuiAutocomplete-option.Mui-focused {
+  background: var(--b-primary-tint);
+}
+
 /* Inputs ------------------------------------------------------------ */
 .billing-input {
   width: 100%;
@@ -536,6 +551,11 @@ body {
 
 .billing-btn:active {
   transform: translateY(1px);
+}
+
+.billing-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .billing-btn--lg {
