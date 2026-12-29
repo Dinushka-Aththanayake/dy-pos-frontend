@@ -2,67 +2,48 @@ import React, { useEffect, useState } from "react";
 import "./Salary.css";
 import { useNavigate } from "react-router-dom";
 import { formatDateToISO, formatDateToLocalString } from "../../../../utils";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { getJson } from "../../../../posApi";
+import { useEmployees } from "../../../../useEmployees";
+import LoadError from "../../LoadError/LoadError";
 
 function Salary() {
   const Navigate = useNavigate();
-  const token = localStorage.getItem("access_token");
-
-  const [employee, setEmployee] = useState([]);
+  const {
+    employees: employee,
+    employeesError,
+    loadEmployees,
+  } = useEmployees();
+  const [loadError, setLoadError] = useState("");
   const [salaryRecords, setSalaryRecords] = useState([]);
   const [selectedEmployee, setSelectedEmployee] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [salary, setSalary] = useState(null);
 
-  // Fetch employee list
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/employees/findAll`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => setEmployee(Array.isArray(data) ? data : []))
-      .catch((err) => console.error("Error fetching employees!", err));
-  }, []);
-
   // Fetch all salary records on load
   useEffect(() => {
     fetchSalaries();
   }, []);
 
-  const fetchSalaries = (
+  const fetchSalaries = async (
     employeeId = "",
     createdAfter = "",
     createdBefore = ""
   ) => {
-    const url = new URL(`${API_BASE_URL}/salaries/search`);
-    if (employeeId) url.searchParams.append("employeeId", employeeId);
-    if (createdAfter)
-      url.searchParams.append(
-        "createdAfter",
-        formatDateToISO(createdAfter, "00:00")
-      );
-    if (createdBefore)
-      url.searchParams.append(
-        "createdBefore",
-        formatDateToISO(createdBefore, "23:59")
-      );
-
-    fetch(url.toString(), {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => setSalaryRecords(Array.isArray(data) ? data : []))
-      .catch((err) => console.error("Error fetching salaries!", err));
+    setLoadError("");
+    try {
+      const params = new URLSearchParams();
+      if (employeeId) params.append("employeeId", employeeId);
+      if (createdAfter)
+        params.append("createdAfter", formatDateToISO(createdAfter, "00:00"));
+      if (createdBefore)
+        params.append("createdBefore", formatDateToISO(createdBefore, "23:59"));
+      const data = await getJson(`/salaries/search?${params.toString()}`);
+      setSalaryRecords(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setSalaryRecords([]);
+      setLoadError(`Salaries not loaded: ${error.message}`);
+    }
   };
 
   const handleSearch = () => {
@@ -122,6 +103,9 @@ function Salary() {
               Search
             </button>
           </div>
+          {employeesError && (
+            <LoadError message={employeesError} onRetry={loadEmployees} />
+          )}
 
           <div
             className="salary-table"
@@ -259,7 +243,11 @@ function Salary() {
                       colSpan="9"
                       style={{ textAlign: "center", padding: "12px" }}
                     >
-                      No records found.
+                      {loadError ? (
+                        <LoadError message={loadError} onRetry={handleSearch} />
+                      ) : (
+                        "No records found."
+                      )}
                     </td>
                   </tr>
                 ) : (

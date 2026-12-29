@@ -5,11 +5,17 @@ import {
   formatDateToLocalString,
   formatDateToTime,
 } from "../../../../utils";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { getJson } from "../../../../posApi";
+import { useEmployees } from "../../../../useEmployees";
+import LoadError from "../../LoadError/LoadError";
 
 function Services() {
-  const [employee, setEmployee] = useState([]);
+  const {
+    employees: employee,
+    employeesError,
+    loadEmployees,
+  } = useEmployees();
+  const [loadError, setLoadError] = useState("");
   const [jobs, setJobs] = useState([]);
   const [filteredJobs, setFilteredJobs] = useState([]);
   const [selectedEmployee, setSelectedEmployee] = useState("");
@@ -17,50 +23,37 @@ function Services() {
   const [endDate, setEndDate] = useState("");
   const [jobReference, setJobReference] = useState("");
 
-  const token = localStorage.getItem("access_token");
-
-  // Fetch employees
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/employees/findAll`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => setEmployee(Array.isArray(data) ? data : []))
-      .catch((err) => console.error("Error fetching employees!", err));
-  }, [token]);
-
   // Fetch all jobs initially
   useEffect(() => {
     fetchJobs(); // call the fetch function without filters
-  }, [token]);
+  }, []);
 
-  const fetchJobs = (filters = {}) => {
-    const params = new URLSearchParams(filters).toString();
-    const url = `${API_BASE_URL}/jobs/search${params ? `?${params}` : ""}`;
-
-    fetch(url, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        const jobList = Array.isArray(data) ? data : [];
-        setJobs(jobList);
-        setFilteredJobs(jobList);
-        console.log("Fetched jobs:", jobList);
-      })
-      .catch((err) => console.error("Error fetching jobs!", err));
+  const fetchJobs = async (filters = {}) => {
+    setLoadError("");
+    let jobList = [];
+    try {
+      const params = new URLSearchParams(filters).toString();
+      const data = await getJson(`/jobs/search?${params}`);
+      if (Array.isArray(data)) jobList = data;
+    } catch (error) {
+      setLoadError(`Services not loaded: ${error.message}`);
+    }
+    setJobs(jobList);
+    setFilteredJobs(jobList);
   };
 
   const handleSearch = () => {
     const filters = {};
     if (selectedEmployee) filters.employeeId = selectedEmployee;
-    if (startDate) filters.completedAfter = formatDateToISO(startDate, "00:00");
-    if (endDate) filters.completedBefore = formatDateToISO(endDate, "23:59");
+    try {
+      if (startDate)
+        filters.completedAfter = formatDateToISO(startDate, "00:00");
+      if (endDate) filters.completedBefore = formatDateToISO(endDate, "23:59");
+    } catch (error) {
+      setFilteredJobs([]);
+      setLoadError(error.message);
+      return;
+    }
     if (jobReference) filters.id = jobReference;
     fetchJobs(filters); // fetch jobs with query filters
   };
@@ -125,6 +118,9 @@ function Services() {
             Search
           </button>
         </div>
+        {employeesError && (
+          <LoadError message={employeesError} onRetry={loadEmployees} />
+        )}
 
         <div style={{ display: "flex", gap: "15px" }}>
           <div
@@ -163,8 +159,12 @@ function Services() {
               <tbody>
                 {filteredJobs.length === 0 ? (
                   <tr>
-                    <td colSpan="6" style={{ textAlign: "center" }}>
-                      No jobs found.
+                    <td colSpan="8" style={{ textAlign: "center" }}>
+                      {loadError ? (
+                        <LoadError message={loadError} onRetry={handleSearch} />
+                      ) : (
+                        "No jobs found."
+                      )}
                     </td>
                   </tr>
                 ) : (

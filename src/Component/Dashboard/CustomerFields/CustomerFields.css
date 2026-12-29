@@ -1,0 +1,73 @@
+/* Customer name, phone and vehicle of an appointment, a job card or a bill */
+.customer-fields-search {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* As wide as the other inputs of the appointment and job card forms */
+.form-group .customer-fields-search {
+  flex: 2.4 1 22px; /* 22px: the padding and border of the other inputs */
+}
+
+.customer-fields-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.customer-fields-input {
+  display: flex;
+}
+
+.customer-fields-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+.customer-fields-name .MuiAutocomplete-option {
+  min-height: 44px;
+  font-family: inherit;
+  font-size: 15px;
+}
+
+.customer-fields-name .MuiAutocomplete-option.Mui-focused {
+  background: #e3f2fd;
+}
+
+.customer-fields-add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  color: #ffffff;
+  background: #3a6d97;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.customer-fields-add:hover {
+  background: #305b80;
+}
+
+.customer-fields-add:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(58, 109, 151, 0.35);
+}
+
+/* Written twice to win over the input colours of each screen */
+input.customer-fields-locked.customer-fields-locked,
+input.customer-fields-locked.customer-fields-locked:hover {
+  color: #4f6377;
+  background: #e9eef3;
+  cursor: not-allowed;
+}
+
+.customer-fields-notice {
+  grid-column: 1 / -1;
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: #8a4b00;
+}

@@ -44,7 +44,13 @@ function Customers() {
     setError("");
     getJson(`/customers/search?${params.toString()}`, { signal: controller.signal })
       .then((data) => {
-        setCustomers(Array.isArray(data) ? data : []);
+        // Newest customer first; the server sorts by name
+        const list = Array.isArray(data) ? data : [];
+        setCustomers(
+          [...list].sort(
+            (a, b) => new Date(b.created) - new Date(a.created) || b.id - a.id
+          )
+        );
         setLoading(false);
       })
       .catch((err) => {

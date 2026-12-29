@@ -1,28 +1,24 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { getJson } from "../../../../posApi";
+import LoadError from "../../LoadError/LoadError";
 
 function HoldBills() {
   const [bills, setBills] = useState([]);
   const navigate = useNavigate();
-  const token = localStorage.getItem("access_token");
+  const [loadError, setLoadError] = useState("");
+
+  const fetchHeldBills = async () => {
+    setLoadError("");
+    try {
+      const data = await getJson("/bills/search?isFinalized=");
+      setBills(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setLoadError(`Held bills not loaded: ${error.message}`);
+    }
+  };
 
   useEffect(() => {
-    const fetchHeldBills = async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/bills/search?isFinalized=`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-        const data = await response.json();
-        setBills(data);
-      } catch (error) {
-        console.error("Error fetching held bills:", error);
-      }
-    };
-
     fetchHeldBills();
   }, []);
 
@@ -72,7 +68,11 @@ function HoldBills() {
           {bills.length === 0 ? (
             <tr>
               <td colSpan="6" style={{ textAlign: "center", padding: "10px" }}>
-                No held bills found.
+                {loadError ? (
+                  <LoadError message={loadError} onRetry={fetchHeldBills} />
+                ) : (
+                  "No held bills found."
+                )}
               </td>
             </tr>
           ) : (

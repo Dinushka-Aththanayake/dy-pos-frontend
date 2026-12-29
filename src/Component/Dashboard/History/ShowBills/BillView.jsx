@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import "./BillView.css";
 import logo from "../../../../assets/logo.png";
 import kenwood from "../../../../assets/kenwood.png";
@@ -7,39 +7,46 @@ import pioneer from "../../../../assets/pioneer.png";
 import lenovo from "../../../../assets/lenovo.png";
 import zunavi from "../../../../assets/zunavi.jpeg";
 import { useLocation } from "react-router-dom";
+import { formatMoney } from "../../../../posApi";
+import {
+  BILL_STATUS_LABELS,
+  loadBill,
+  toSriLankaDay,
+} from "../../../../billHelpers";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+// Gives the logos time to appear on the printed bill
+const PRINT_DELAY_MS = 500;
+
 function BillView() {
   const location = useLocation();
   const { billid, autoprint } = location.state || {};
   const billId = billid || location.state?.billid;
   const autoPrint = autoprint || location.state?.autoprint || false;
-  const token = localStorage.getItem("access_token");
+  // Only known right after the sale, from the finalize reply
+  const { savingsUsed = 0, savingsAdded = 0 } = location.state || {};
 
   const [bill, setBill] = useState({});
-  console.log("Bill ID:", billId);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (billId) {
-      fetch(`${API_BASE_URL}/bills/search?id=${billId}`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      })
-        .then((res) => res.json())
-        .then((data) => setBill(data[0]))
-        .catch((err) => console.error("Failed to fetch bill:", err));
+      setError("");
+      loadBill(billId)
+        .then(setBill)
+        .catch((err) => {
+          console.error("Failed to fetch bill:", err);
+          setError(err.message);
+        });
     }
-  }, [billId]);
-  console.log("Fetched bill data:", bill);
+  }, [billId, reloadKey]);
 
+  // Print only after the bill is on the screen
   useEffect(() => {
-    if (autoPrint) {
-      setTimeout(() => window.print(), 1500);
-    }
-  }, [autoPrint]);
+    if (!autoPrint || !bill.id) return undefined;
+    const timer = setTimeout(() => window.print(), PRINT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [autoPrint, bill.id]);
 
   const handlePrint = () => {
     window.print();
@@ -56,12 +63,54 @@ function BillView() {
   const totalBill = itemTotal + serviceTotal;
   const discount = parseFloat(bill.discount) || 0;
   const finalTotal = totalBill - discount;
+  const isOwed = Boolean(bill.finalized) && bill.remainingAmount > 0;
+
+  if (error) {
+    return (
+      <div className="print-bill-container">
+        <p role="alert">{error}</p>
+        <button
+          className="print-btn"
+          onClick={() => setReloadKey((key) => key + 1)}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="print-bill-container">
       <button className="print-btn" onClick={handlePrint}>
         Print
       </button>
+      {bill.paymentStatus && (
+        <div className="bill-status">
+          <strong>
+            {BILL_STATUS_LABELS[bill.paymentStatus] || bill.paymentStatus}
+          </strong>
+          {bill.isOverdue && <strong className="bill-overdue">Overdue</strong>}
+          <span>
+            {bill.saleType === "WHOLESALE" ? "Wholesale bill" : "Retail bill"}
+          </span>
+          {bill.finalized && (
+            <>
+              <span>Total: {formatMoney(bill.totalAmount)}</span>
+              <span>Paid: {formatMoney(bill.paidAmount)}</span>
+              {bill.returnedAmount > 0 && (
+                <span>Returned: {formatMoney(bill.returnedAmount)}</span>
+              )}
+              {bill.writtenOffAmount > 0 && (
+                <span>Written off: {formatMoney(bill.writtenOffAmount)}</span>
+              )}
+              <span>Remaining: {formatMoney(bill.remainingAmount)}</span>
+            </>
+          )}
+          {bill.dueDate && isOwed && (
+            <span>Due date: {toSriLankaDay(bill.dueDate)}</span>
+          )}
+        </div>
+      )}
       <div className="bill-header-custom">
         <div className="bill-header-row">
           <div className="bill-header-logo">
@@ -217,6 +266,48 @@ function BillView() {
         <div className="print-final" style={{ fontSize: 12 }}>
           <strong>Final Total:</strong> Rs. {finalTotal.toFixed(2)}
         </div>
+        {/* Extra lines only when money is owed or savings changed, so the
+            normal paid receipt stays the same */}
+        {savingsUsed > 0 && (
+          <div style={{ fontSize: 13 }}>
+            <strong>Savings Used:</strong> Rs. {Number(savingsUsed).toFixed(2)}
+          </div>
+        )}
+        {savingsAdded > 0 && (
+          <div style={{ fontSize: 13 }}>
+            <strong>Added to Savings:</strong> Rs.{" "}
+            {Number(savingsAdded).toFixed(2)}
+          </div>
+        )}
+        {isOwed && (
+          <>
+            <div style={{ fontSize: 13 }}>
+              <strong>{savingsUsed > 0 ? "Paid (with savings):" : "Paid:"}</strong>{" "}
+              Rs. {Number(bill.paidAmount).toFixed(2)}
+            </div>
+            {bill.returnedAmount > 0 && (
+              <div style={{ fontSize: 13 }}>
+                <strong>Returned:</strong> Rs.{" "}
+                {Number(bill.returnedAmount).toFixed(2)}
+              </div>
+            )}
+            {bill.writtenOffAmount > 0 && (
+              <div style={{ fontSize: 13 }}>
+                <strong>Written off:</strong> Rs.{" "}
+                {Number(bill.writtenOffAmount).toFixed(2)}
+              </div>
+            )}
+            <div style={{ fontSize: 13 }}>
+              <strong>Remaining:</strong> Rs.{" "}
+              {Number(bill.remainingAmount).toFixed(2)}
+            </div>
+            {bill.dueDate && (
+              <div style={{ fontSize: 13 }}>
+                <strong>Due Date:</strong> {toSriLankaDay(bill.dueDate)}
+              </div>
+            )}
+          </>
+        )}
       </div>
       <div className="signature-row">
         <div className="signature-field">

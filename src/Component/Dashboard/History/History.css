@@ -95,4 +95,9 @@
   .history-search-btn:hover {
     background-color: #5a9bd5;
   }
-  
+
+  .history-overdue {
+    display: block;
+    font-weight: 700;
+    color: #c62828;
+  }

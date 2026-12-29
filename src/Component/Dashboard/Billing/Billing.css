@@ -150,8 +150,14 @@ body {
 /* Customer details -------------------------------------------------- */
 .billing-customer {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--b-space-4);
+}
+
+@container billing (max-width: 640px) {
+  .billing-customer {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .billing-field {
@@ -166,19 +172,87 @@ body {
   color: var(--b-ink-muted);
 }
 
-/* Customer name search */
-.billing-linked {
-  color: var(--b-success);
+/* Customer account on the bill */
+.billing-account {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--b-space-2) var(--b-space-5);
+  padding: var(--b-space-2) var(--b-space-3);
+  background: var(--b-surface-sunken);
+  border: 1px solid var(--b-border);
+  border-radius: var(--b-radius-control);
 }
 
-.billing-customer-search .MuiAutocomplete-option {
-  min-height: 44px;
-  font-family: inherit;
-  font-size: 15px;
+.billing-account-name {
+  overflow-wrap: anywhere;
 }
 
-.billing-customer-search .MuiAutocomplete-option.Mui-focused {
-  background: var(--b-primary-tint);
+.billing-account-error {
+  color: var(--b-danger);
+}
+
+.billing-account-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--b-space-1) var(--b-space-5);
+  margin: 0;
+}
+
+.billing-account-facts > div {
+  display: flex;
+  gap: var(--b-space-2);
+}
+
+.billing-account-facts dt {
+  color: var(--b-ink-muted);
+}
+
+.billing-account-facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.billing-account-actions {
+  display: flex;
+  gap: var(--b-space-2);
+  margin-left: auto;
+}
+
+/* Retail or wholesale bill */
+.billing-type {
+  display: flex;
+  align-items: center;
+  gap: var(--b-space-4);
+  margin: 0 0 var(--b-space-3);
+  padding: 0;
+  border: 0;
+}
+
+.billing-type legend {
+  float: left;
+  padding: 0;
+}
+
+.billing-type-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--b-space-2);
+  cursor: pointer;
+}
+
+.billing-type-option input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--b-primary);
+}
+
+.billing-row-error {
+  display: block;
+  font-size: 13px;
+  color: var(--b-danger);
 }
 
 /* Inputs ------------------------------------------------------------ */

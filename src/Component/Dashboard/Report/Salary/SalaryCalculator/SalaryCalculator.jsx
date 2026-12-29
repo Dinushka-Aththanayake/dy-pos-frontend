@@ -2,8 +2,9 @@ import { div } from "framer-motion/client";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatDateToISO } from "../../../../../utils";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { getJson, postJson } from "../../../../../posApi";
+import { useEmployees } from "../../../../../useEmployees";
+import LoadError from "../../../LoadError/LoadError";
 
 // Utility for showing dialogs
 const showDialog = async (options) => {
@@ -16,9 +17,14 @@ const showDialog = async (options) => {
 
 function SalaryCalculator() {
   const Navigate = useNavigate();
-  const token = localStorage.getItem("access_token");
-  const [employee, setEmployee] = useState([]);
+  const {
+    employees: employee,
+    employeesError,
+    loadEmployees,
+  } = useEmployees();
   const [basicSalary, setBasicSalary] = useState(0);
+  const [basicSalaryError, setBasicSalaryError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [selectedEmployee, setSelectedEmployee] = useState("");
 
   const [otHours, setOtHours] = useState("");
@@ -32,42 +38,24 @@ function SalaryCalculator() {
 
   const [finalSalary, setFinalSalary] = useState(null);
 
-  // Fetch employee list
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/employees/findAll`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => setEmployee(Array.isArray(data) ? data : []))
-      .catch(async (error) => {
-        console.error("Error fetching employees!", error);
-        await showDialog({
-          type: 'error',
-          title: 'Error',
-          message: 'Error fetching employees. Please try again later.' 
-        });
-      });
-  }, []);
-
   // Fetch basic salary of selected employee
   useEffect(() => {
-    if (selectedEmployee) {
-      fetch(`${API_BASE_URL}/employees/search?id=${selectedEmployee}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
-        .then((res) => res.json())
-        .then((emp) => setBasicSalary(emp[0]?.basic_salary || 0))
-        .catch((err) => console.error(err));
-    } else {
-      setBasicSalary(0);
-    }
-  }, [selectedEmployee]);
+    // Never keep the salary of the employee chosen before
+    setBasicSalary(0);
+    setBasicSalaryError("");
+    if (!selectedEmployee) return undefined;
+
+    const controller = new AbortController();
+    getJson(`/employees/search?id=${selectedEmployee}`, {
+      signal: controller.signal,
+    })
+      .then((emp) => setBasicSalary(emp?.[0]?.basic_salary || 0))
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setBasicSalaryError(`Basic salary not loaded: ${err.message}`);
+      });
+    return () => controller.abort();
+  }, [selectedEmployee, reloadKey]);
 
   // OT Hours Calculation Logic
   const handleCalculateOTHours = async () => {
@@ -81,17 +69,9 @@ function SalaryCalculator() {
     }
 
     try {
-      const res = await fetch(
-        `${API_BASE_URL}/attendances/search?employeeId=${selectedEmployee}&recordedAfter=${formatDateToISO(fromDate, "00:00")}&recordedBefore=${formatDateToISO(toDate, "23:59")}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+      const records = await getJson(
+        `/attendances/search?employeeId=${selectedEmployee}&recordedAfter=${formatDateToISO(fromDate, "00:00")}&recordedBefore=${formatDateToISO(toDate, "23:59")}`
       );
-
-      const records = await res.json();
-      
 
       // Sort records by time
       // records.sort((a, b) => new Date(a.time) - new Date(b.time));
@@ -137,7 +117,7 @@ function SalaryCalculator() {
       await showDialog({
         type: 'error',
         title: 'Error',
-        message: 'Failed to calculate OT Hours. Please try again.'
+        message: `OT hours were not calculated. ${err.message}`
       });
     }
   };
@@ -169,6 +149,14 @@ function SalaryCalculator() {
       });
       return;
     }
+    if (basicSalaryError) {
+      await showDialog({
+        type: 'error',
+        title: 'Salary Not Saved',
+        message: basicSalaryError
+      });
+      return;
+    }
 
     try {
       const payload = {
@@ -182,37 +170,23 @@ function SalaryCalculator() {
         deduction: parseFloat(deductions || 0),
       };
 
-      const res = await fetch(`${API_BASE_URL}/salaries/create`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-      });
-
-      if (res.ok) {
-        await showDialog({
-          title: 'Success',
-          message: 'Salary saved successfully.',
-        });
-        Navigate("/reports/salary");
-      } else {
-        const errorData = await res.json();
-        await showDialog({
-          type: 'error',
-          title: 'Error',
-          message: 'Failed to save salary: ' + (errorData.message || "Unknown error.")
-        });
-      }
+      await postJson("/salaries/create", payload);
     } catch (err) {
-      console.error("Error saving salary:", err);
       await showDialog({
         type: 'error',
-        title: 'Error',
-        message: 'Error occurred while saving salary. Please try again.'
+        title: 'Salary Not Saved',
+        message:
+          err.status === 0
+            ? `${err.message}\nCheck the salary history first, because the server may have saved it.`
+            : err.message
       });
+      return;
     }
+    await showDialog({
+      title: 'Success',
+      message: 'Salary saved successfully.',
+    });
+    Navigate("/reports/salary");
   };
 
   return (
@@ -263,6 +237,9 @@ function SalaryCalculator() {
                 </option>
               ))}
             </select>
+            {employeesError && (
+              <LoadError message={employeesError} onRetry={loadEmployees} />
+            )}
 
             <label>Basic Salary:</label>
             <input
@@ -279,6 +256,13 @@ function SalaryCalculator() {
                 borderColor: "#80cfff",
               }}
             />
+
+            {basicSalaryError && (
+              <LoadError
+                message={basicSalaryError}
+                onRetry={() => setReloadKey((key) => key + 1)}
+              />
+            )}
 
             <label>OT Hours:</label>
             <input

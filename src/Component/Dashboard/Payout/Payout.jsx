@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import "./Payout.css";
 import { formatDateToISO } from "../../../utils";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { getJson, postJson } from "../../../posApi";
+import { useEmployees } from "../../../useEmployees";
+import LoadError from "../LoadError/LoadError";
 
 // Utility for showing dialogs
 const showDialog = async (options) => {
@@ -14,10 +15,13 @@ const showDialog = async (options) => {
 };
 
 function Payout() {
-  const token = localStorage.getItem("access_token");
-
-  const [employee, setEmployee] = useState([]);
+  const {
+    employees: employee,
+    employeesError,
+    loadEmployees,
+  } = useEmployees();
   const [fetchedPayouts, setfetchedPayouts] = useState([]);
+  const [loadError, setLoadError] = useState("");
   const [payout, setPayout] = useState({
     description: "",
     collectedEmployeeId: "",
@@ -26,31 +30,26 @@ function Payout() {
   const [beforeDate, setBeforeDate] = useState("");
   const [afterDate, setAfterDate] = useState("");
 
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/employees/findAll`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((response) => response.json())
-      .then((data) => setEmployee(Array.isArray(data) ? data : []))
-      .catch((error) => console.error("Error fetching employees!", error));
-  }, []);
-
-  const fetchPayouts = () => {
-    fetch(`${API_BASE_URL}/payouts/search`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((response) => response.json())
-      .then((data) => setfetchedPayouts(Array.isArray(data) ? data : []))
-      .catch((error) => console.error("Error fetching payouts!", error));
+  const fetchPayouts = async (filters = {}) => {
+    setLoadError("");
+    try {
+      const params = new URLSearchParams();
+      if (filters.beforeDate)
+        params.append(
+          "beforeDate",
+          formatDateToISO(filters.beforeDate, "23:59")
+        );
+      if (filters.afterDate)
+        params.append("afterDate", formatDateToISO(filters.afterDate, "00:00"));
+      const data = await getJson(`/payouts/search?${params.toString()}`);
+      setfetchedPayouts(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setfetchedPayouts([]);
+      setLoadError(`Payouts not loaded: ${error.message}`);
+    }
   };
+
+  const handleSearch = () => fetchPayouts({ beforeDate, afterDate });
 
   useEffect(() => {
     fetchPayouts();
@@ -66,35 +65,25 @@ function Payout() {
       return;
     }
 
-    fetch(`${API_BASE_URL}/payouts/create`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payout),
-    })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("Failed to create payout");
-        }
-      })
-      .then(async () => {
-        await showDialog({
-          type: "info",
-          message: "Payout created successfully!",
-        });
-        setPayout({ description: "", collectedEmployeeId: "", amount: "" });
-        fetchPayouts();
-      })
-      .catch(async (error) => {
-        console.error("Error creating payout:", error);
-        await showDialog({
-          type: "error",
-          title: "Error",
-          message: error.message || "Error creating payout. Please try again.",
-        });
+    try {
+      await postJson("/payouts/create", payout);
+    } catch (error) {
+      await showDialog({
+        type: "error",
+        title: "Payout Not Saved",
+        message:
+          error.status === 0
+            ? `${error.message}\nCheck the payout list first, because the server may have saved it.`
+            : error.message,
       });
+      return;
+    }
+    await showDialog({
+      type: "info",
+      message: "Payout created successfully!",
+    });
+    setPayout({ description: "", collectedEmployeeId: "", amount: "" });
+    fetchPayouts();
   };
 
   return (
@@ -119,38 +108,7 @@ function Payout() {
             />
             <button
               className="search-btn1"
-              onClick={async () => {
-                const url = new URL(`${API_BASE_URL}/payouts/search`);
-                if (beforeDate)
-                  url.searchParams.append(
-                    "beforeDate",
-                    formatDateToISO(beforeDate, "23:59")
-                  );
-                if (afterDate)
-                  url.searchParams.append(
-                    "afterDate",
-                    formatDateToISO(afterDate, "00:00")
-                  );
-
-                try {
-                  const res = await fetch(url.toString(), {
-                    method: "GET",
-                    headers: {
-                      "Content-Type": "application/json",
-                      Authorization: `Bearer ${token}`,
-                    },
-                  });
-                  const data = await res.json();
-                  setfetchedPayouts(Array.isArray(data) ? data : []);
-                } catch (err) {
-                  console.error("Error filtering payouts!", err);
-                  await showDialog({
-                    type: "error",
-                    title: "Error",
-                    message: "Failed to filter payouts. Please try again.",
-                  });
-                }
-              }}
+              onClick={handleSearch}
             >
               Search
             </button>
@@ -190,6 +148,13 @@ function Payout() {
                 </tr>
               </thead>
               <tbody>
+                {loadError && (
+                  <tr>
+                    <td colSpan="5" style={{ textAlign: "center" }}>
+                      <LoadError message={loadError} onRetry={handleSearch} />
+                    </td>
+                  </tr>
+                )}
                 {fetchedPayouts.map((payout, index) => (
                   <tr key={index}>
                     <td>{new Date(payout.date).toLocaleString()}</td>
@@ -241,6 +206,9 @@ function Payout() {
               </option>
             ))}
           </select>
+          {employeesError && (
+            <LoadError message={employeesError} onRetry={loadEmployees} />
+          )}
           <button onClick={handleCreatePayout} className="search-btn">
             Done
           </button>

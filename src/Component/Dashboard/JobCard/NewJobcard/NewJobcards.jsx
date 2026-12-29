@@ -1,17 +1,19 @@
-import React, { useState, useEffect } from "react";
+import { useState, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import "./NewJobcards.css";
 import { IconButton } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import {
-  formatDateToISO,
   formatDateToISODate,
   formatDateToTime,
   getTodayDate,
 } from "../../../../utils";
-import { fetchJsonSafe } from "../../../../fetchJsonSafe";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { postJson } from "../../../../posApi";
+import { explainBookingError, findBookingProblems } from "../../../../bookingErrors";
+import { useEmployees } from "../../../../useEmployees";
+import { useCustomerPicker } from "../../../../useCustomerPicker";
+import CustomerFields from "../../CustomerFields/CustomerFields";
+import LoadError from "../../LoadError/LoadError";
 
 // Utility for showing dialogs
 const showDialog = async (options) => {
@@ -24,13 +26,26 @@ const showDialog = async (options) => {
 
 function NewJobcards() {
   const navigate = useNavigate();
-  const token = localStorage.getItem("access_token");
   const location = useLocation();
   const { appointments, jobcard } = location.state || {};
   const [appointment, setAppointment] = useState(appointments);
   const [editJobCard, setEditJobCard] = useState(jobcard);
-  const [employee, setEmployee] = useState([]);
-  const [branches, setBranches] = useState([]);
+  const {
+    employees: employee,
+    employeesError,
+    loadEmployees,
+  } = useEmployees();
+  const [saving, setSaving] = useState(false);
+  // Locks at once; the disabled button only appears after the next redraw
+  const savingRef = useRef(false);
+
+  // From the job card being edited, or from the appointment it starts with
+  const source = editJobCard || appointment;
+  const picker = useCustomerPicker({
+    name: source?.customerName,
+    telephone: source?.customerTelephone,
+    numPlate: source?.numPlate,
+  });
 
   const [jobCard, setJobCard] = useState(() => {
     if (editJobCard) {
@@ -49,10 +64,7 @@ function NewJobcards() {
       };
     } else {
       return {
-        numPlate: appointment?.numPlate || "",
         completed: "",
-        customerName: appointment?.customerName || "",
-        customerTelephone: appointment?.customerTelephone || "",
         branchId: 1,
         jobs: [
           {
@@ -67,22 +79,6 @@ function NewJobcards() {
       };
     }
   });
-
-  useEffect(() => {
-    fetchJsonSafe(`${API_BASE_URL}/employees/findAll`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((data) => setEmployee(Array.isArray(data) ? data : []))
-      .catch((error) => console.error("Error fetching employees!", error));
-  }, []);
-
-  const handleChange = (field, value) => {
-    setJobCard({ ...jobCard, [field]: value });
-  };
 
   const handleJobChange = (index, field, value) => {
     const updatedJobs = [...jobCard.jobs];
@@ -123,29 +119,21 @@ function NewJobcards() {
     // If job has an ID, call the delete API
     if (jobToDelete.id) {
       try {
-        const response = await fetch(`${API_BASE_URL}/jobs/delete`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ id: jobToDelete.id }),
-        });
-
-        if (response.ok) {
-          await showDialog({
-            type: "info",
-            message: "Job deleted successfully!",
-          });
-        }
-      } catch (error) {
-        console.error("Error deleting job:", error);
+        await postJson("/jobs/delete", { id: jobToDelete.id });
         await showDialog({
-          type: "error",
-          title: "Delete Failed",
-          message: "Failed to delete job. Please try again.",
+          type: "info",
+          message: "Job deleted successfully!",
         });
-        return;
+      } catch (error) {
+        // Already deleted when an earlier reply was lost
+        if (error.message !== "Job not found") {
+          await showDialog({
+            type: "error",
+            title: "Delete Failed",
+            message: `The job was not deleted. ${error.message}`,
+          });
+          return;
+        }
       }
     }
 
@@ -154,57 +142,67 @@ function NewJobcards() {
     setJobCard({ ...jobCard, jobs: updatedJobs });
   };
 
+  // Checked before anything is saved, so a job card is not left half made
+  const findProblems = () => {
+    const problems = findBookingProblems(picker);
+    jobCard.jobs.forEach((job, index) => {
+      const missing = [
+        !job.title?.trim() && "job name",
+        !job.employeeId && "employee",
+      ].filter(Boolean);
+      if (missing.length > 0) {
+        problems.push(
+          `Job ${index + 1}: enter the ${missing.join(" and ")}, or delete this row.`
+        );
+      }
+    });
+    return problems;
+  };
+
   const submitJobCard = async () => {
-    const { jobs, ...formattedJobCard } = { ...jobCard, branchId: 1 };
+    if (savingRef.current) return;
+    const problems = findProblems();
+    if (problems.length > 0) {
+      await showDialog({
+        type: "error",
+        title: "Job Card Not Saved",
+        message: problems.join("\n"),
+      });
+      return;
+    }
+
+    savingRef.current = true;
+    setSaving(true);
+    const { jobs, ...formattedJobCard } = {
+      ...jobCard,
+      numPlate: picker.numPlate.trim(),
+      customerName: picker.name,
+      customerTelephone: picker.telephone,
+      branchId: 1,
+    };
+    // Ids are kept, so another try updates the job card and does not add a second
+    let jobCardId = jobCard.id;
+    const savedJobs = jobs.map((job) => ({ ...job }));
+    let failedJob = "";
 
     try {
-      const jobCardRes = await fetch(`${API_BASE_URL}/jobcards/upsert`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(formattedJobCard),
-      });
+      const saved = await postJson("/jobcards/upsert", formattedJobCard);
+      jobCardId = saved.id;
 
-      const jobCardData = await jobCardRes.json();
-
-      if (!jobCardRes.ok || !jobCardData?.id) {
-        await showDialog({
-          type: "error",
-          title: "Error",
-          message: "Failed to create/update job card.",
-        });
-        return;
-      }
-
-      const jobCardId = jobCardData.id;
-
-      for (const job of jobs) {
-        const jobPayload = {
+      for (const [index, job] of savedJobs.entries()) {
+        failedJob = `Job ${index + 1} (${job.title}): `;
+        const savedJob = await postJson("/jobs/upsert", {
           ...job,
           jobCardId: jobCardId,
           charge: parseInt(job.charge, 10) || 0,
-          employeeId: job.employeeId ? parseInt(job.employeeId, 10) : null,
+          employeeId: parseInt(job.employeeId, 10),
           startTime: job.startTime ? job.startTime.toISOString() : undefined,
           expectedEndTime: job.expectedEndTime
             ? job.expectedEndTime.toISOString()
             : undefined,
           endTime: job.endTime ? job.endTime.toISOString() : undefined,
-        };
-
-        const jobRes = await fetch(`${API_BASE_URL}/jobs/upsert`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(jobPayload),
         });
-
-        if (!jobRes.ok) {
-          throw new Error("Failed to upsert job.");
-        }
+        job.id = savedJob.id;
       }
 
       await showDialog({
@@ -214,50 +212,32 @@ function NewJobcards() {
       navigate("/jobcard");
     } catch (error) {
       console.error("Error submitting job card:", error);
-
-      let msg = error.response?.data?.message;
-
-      if (Array.isArray(msg)) {
-        msg = msg.join("\n");
+      if (jobCardId) {
+        setJobCard((current) => ({ ...current, id: jobCardId, jobs: savedJobs }));
       }
-
       await showDialog({
         type: "error",
-        title: "Error",
-        message: msg || "Error submitting job card and jobs. Please try again.",
+        title: "Job Card Not Saved",
+        message: failedJob
+          ? `Job card ${jobCardId} was saved, but not all of its jobs.\n` +
+            `${failedJob}${explainBookingError(error, picker)}\n` +
+            "Correct this and submit again."
+          : `The job card was not saved.\n${explainBookingError(error, picker)}`,
       });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
   return (
     <div className="job-card1">
       <div className="secnew-jobcard">
-        <div className="form-group">
-          <label>Number Plate:</label>
-          <input
-            type="text"
-            value={jobCard.numPlate}
-            onChange={(e) =>
-              handleChange("numPlate", e.target.value.toUpperCase())
-            }
-          />
-        </div>
-        <div className="form-group">
-          <label>Customer Name:</label>
-          <input
-            type="text"
-            value={jobCard.customerName}
-            onChange={(e) => handleChange("customerName", e.target.value)}
-          />
-        </div>
-        <div className="form-group">
-          <label>Mobile Number:</label>
-          <input
-            type="text"
-            value={jobCard.customerTelephone}
-            onChange={(e) => handleChange("customerTelephone", e.target.value)}
-          />
-        </div>
+        <CustomerFields
+          picker={picker}
+          idPrefix="jobcard"
+          fieldClassName="form-group"
+        />
 
         <table className="job-table">
           <thead>
@@ -352,6 +332,10 @@ function NewJobcards() {
           </tbody>
         </table>
 
+        {employeesError && (
+          <LoadError message={employeesError} onRetry={loadEmployees} />
+        )}
+
         <div className="button-group11">
           <button className="add-job-btn" onClick={addNewJob}>
             Add New Job
@@ -362,8 +346,8 @@ function NewJobcards() {
           >
             Cancel
           </button>
-          <button className="proceed-btn" onClick={submitJobCard}>
-            Submit Job Card
+          <button className="proceed-btn" onClick={submitJobCard} disabled={saving}>
+            {saving ? "Saving..." : "Submit Job Card"}
           </button>
         </div>
       </div>

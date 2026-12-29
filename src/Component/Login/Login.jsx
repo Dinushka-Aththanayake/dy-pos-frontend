@@ -3,8 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Visibility, VisibilityOff } from "@mui/icons-material"; // Import icons
 import "./Login.css";
 import loginImage from "../../assets/login.png";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { postJson } from "../../posApi";
 
 // Utility for showing dialogs
 const showDialog = async (options) => {
@@ -27,40 +26,19 @@ const Login = () => {
     setError(""); // Reset error message
 
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ username, password }),
+      const data = await postJson("/auth/login", { username, password });
+      localStorage.setItem("access_token", data.access_token);
+      localStorage.setItem("employee", JSON.stringify(data.employee));
+      await showDialog({
+        type: "info",
+        message: "Login successful!",
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        localStorage.setItem("access_token", data.access_token);
-        localStorage.setItem("employee", JSON.stringify(data.employee));
-        console.log("Access Token:", data.access_token);
-        console.log("employee", JSON.stringify(data.employee));
-        console.log(
-          await showDialog({
-            type: "info",
-            message: "Login successful!",
-          })
-        );
-        navigate("/billing"); // Navigate to DashboardLayout
-      } else {
-        await showDialog({
-          type: "error",
-          title: "Login Failed",
-          message: data.message || "Invalid username or password",
-        });
-      }
+      navigate("/billing"); // Navigate to DashboardLayout
     } catch (err) {
       await showDialog({
         type: "error",
-        title: "Error",
-        message: "Server error. Please try again later.",
+        title: "Login Failed",
+        message: err.message,
       });
     }
   };

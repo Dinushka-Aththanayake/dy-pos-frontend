@@ -52,11 +52,12 @@ const getChanges = (initial, values) => {
   return changes;
 };
 
-// customer = null adds a new customer, otherwise it edits that customer
-function CustomerForm({ customer, onClose, onSaved }) {
+// customer = null adds a new customer, otherwise it edits that customer.
+// newValues: what is already known about a new customer
+function CustomerForm({ customer, newValues, onClose, onSaved }) {
   const admin = isAdmin();
   const isNew = !customer;
-  const [initial] = useState(() => toFormValues(customer));
+  const [initial] = useState(() => toFormValues(customer ?? newValues));
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState({});
   const [saveError, setSaveError] = useState("");
