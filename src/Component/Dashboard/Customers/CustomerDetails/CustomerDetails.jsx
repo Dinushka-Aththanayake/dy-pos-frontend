@@ -2,9 +2,15 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import "../Customers.css";
 import CustomerForm from "../CustomerForm/CustomerForm";
+import PaymentWindow from "../../Debts/PaymentWindow/PaymentWindow";
 import { showConfirm, showDialog } from "../../../../dialogs";
 import { formatMoney, getJson, isAdmin, postJson } from "../../../../posApi";
 import { formatDateToLocalString } from "../../../../utils";
+import {
+  getRecordBillIds,
+  getRecordLabel,
+  getRecordText,
+} from "../../../../customerRecords";
 
 const STATUS_LABELS = {
   DRAFT: "On hold",
@@ -21,63 +27,9 @@ const BILL_FILTERS = {
   HOLD: { label: "On hold", statuses: ["DRAFT"] },
 };
 
-const RECORD_LABELS = {
-  PAYMENT: "Payment",
-  CREDIT_APPLICATION: "Savings used",
-  GOODS_RECEIVED: "Goods received",
-  RETURN: "Return",
-  WRITE_OFF: "Write-off",
-};
-
-const PAYMENT_METHODS = {
-  CASH: "Cash",
-  BANK_TRANSFER: "Bank transfer",
-  CARD: "Card",
-  CHEQUE: "Cheque",
-  OTHER: "Other",
-};
-
 // Server dates are UTC; show the local day
 const formatDay = (value) =>
   value ? formatDateToLocalString(new Date(value)).slice(0, 10) : "-";
-
-// The bills a payment, return or other record belongs to
-const getRecordBills = ({ details }) => {
-  const ids = details.allocations
-    ? details.allocations.map((allocation) => allocation.billId)
-    : [details.billId];
-  return [...new Set(ids.filter(Boolean))].join(", ") || "-";
-};
-
-const getRecordText = ({ type, details }) => {
-  const parts = [];
-  if (type === "PAYMENT") {
-    parts.push(PAYMENT_METHODS[details.paymentMethod] || details.paymentMethod);
-  }
-  if (type === "GOODS_RECEIVED") {
-    parts.push(
-      (details.items ?? [])
-        .map((item) => `${item.productName} x ${item.quantity}`)
-        .join(", ")
-    );
-  }
-  if (details.unallocatedCreditAmount > 0) {
-    parts.push(`${formatMoney(details.unallocatedCreditAmount)} added to savings`);
-  }
-  if (type === "RETURN") {
-    if (details.appliedToBillDebt > 0) {
-      parts.push(`${formatMoney(details.appliedToBillDebt)} taken off the debt`);
-    }
-    if (details.creditAdded > 0) {
-      parts.push(`${formatMoney(details.creditAdded)} added to savings`);
-    }
-    if (details.cashRefunded > 0) {
-      parts.push(`${formatMoney(details.cashRefunded)} refunded in cash`);
-    }
-  }
-  parts.push(details.reason, details.notes);
-  return parts.filter(Boolean).join(" - ") || "-";
-};
 
 function CustomerDetails() {
   const { customerId } = useParams();
@@ -94,6 +46,8 @@ function CustomerDetails() {
   const [history, setHistory] = useState(null);
   const [historyError, setHistoryError] = useState("");
   const [billFilter, setBillFilter] = useState("ALL");
+  // null = payment window closed, {} = any bill, { billId } = one bill
+  const [paying, setPaying] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -139,8 +93,11 @@ function CustomerDetails() {
 
   const reload = () => setReloadKey((key) => key + 1);
 
-  const handleBack = () =>
-    navigate("/customers", { state: { filters: location.state?.filters } });
+  const handleBack = () => {
+    // Opened from the debts page, so go back there
+    if (location.state?.showBack) navigate(-1);
+    else navigate("/customers", { state: { filters: location.state?.filters } });
+  };
 
   const handleToggleActive = async () => {
     const action = customer.isActive ? "Deactivate" : "Reactivate";
@@ -223,6 +180,23 @@ function CustomerDetails() {
         </h2>
         <div className="customers-row-actions">
           {backButton}
+          {customer.outstandingDebt > 0 && (
+            <button
+              type="button"
+              className="customers-btn customers-btn--primary"
+              disabled={busy}
+              onClick={() => setPaying({})}
+            >
+              Take payment
+            </button>
+          )}
+          <button
+            type="button"
+            className="customers-btn customers-btn--secondary"
+            onClick={() => navigate(`/customers/${customer.id}/transactions`)}
+          >
+            All transactions
+          </button>
           <button
             type="button"
             className="customers-btn customers-btn--primary"
@@ -391,16 +365,32 @@ function CustomerDetails() {
                           )}
                         </td>
                         <td>
-                          <button
-                            type="button"
-                            className="customers-btn customers-btn--secondary customers-btn--sm"
-                            aria-label={`View bill ${bill.id}`}
-                            onClick={() =>
-                              navigate("/history/show", { state: { billid: bill.id } })
-                            }
-                          >
-                            View
-                          </button>
+                          <div className="customers-row-actions">
+                            <button
+                              type="button"
+                              className="customers-btn customers-btn--secondary customers-btn--sm"
+                              aria-label={`View bill ${bill.id}`}
+                              onClick={() =>
+                                navigate("/history/show", {
+                                  state: { billid: bill.id },
+                                })
+                              }
+                            >
+                              View
+                            </button>
+                            {BILL_FILTERS.UNPAID.statuses.includes(
+                              bill.paymentStatus
+                            ) && (
+                              <button
+                                type="button"
+                                className="customers-btn customers-btn--primary customers-btn--sm"
+                                aria-label={`Pay bill ${bill.id}`}
+                                onClick={() => setPaying({ billId: bill.id })}
+                              >
+                                Pay
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -431,10 +421,10 @@ function CustomerDetails() {
                     <tr key={`${record.type}-${record.id}`}>
                       <td className="is-nowrap">{formatDay(record.date)}</td>
                       <td className="is-nowrap">
-                        {RECORD_LABELS[record.type] || record.type}
+                        {getRecordLabel(record.type)}
                       </td>
                       <td>{record.reference}</td>
-                      <td>{getRecordBills(record)}</td>
+                      <td>{getRecordBillIds(record).join(", ") || "-"}</td>
                       <td>{getRecordText(record)}</td>
                       <td className="is-num is-name">{formatMoney(record.amount)}</td>
                     </tr>
@@ -444,6 +434,17 @@ function CustomerDetails() {
             </div>
           )}
         </>
+      )}
+
+      {paying && (
+        <PaymentWindow
+          customerId={customer.id}
+          billId={paying.billId}
+          onClose={(changed) => {
+            setPaying(null);
+            if (changed) reload();
+          }}
+        />
       )}
 
       {editing && (

@@ -1,0 +1,56 @@
+/* Debt screens. Colours, tables and buttons come from Customers.css */
+.debts-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-ink-muted);
+}
+
+.debts-filter .customers-input {
+  font-weight: 400;
+}
+
+.debts-filter--search {
+  flex: 1;
+  min-width: 260px;
+}
+
+.debts-filter--search .customers-input {
+  width: 100%;
+}
+
+.debts-filter .debts-amount {
+  width: 130px;
+}
+
+.debts-check {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.debts-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--c-primary);
+}
+
+.debts .customers-filters {
+  margin-bottom: 16px;
+}
+
+.debts-link {
+  padding: 0 4px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--c-primary);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
