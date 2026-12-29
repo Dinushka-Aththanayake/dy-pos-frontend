@@ -15,6 +15,9 @@ import CategoryIcon from "@mui/icons-material/Category";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import PaidIcon from "@mui/icons-material/Paid";
 import PeopleIcon from "@mui/icons-material/People";
+import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
+import PaymentsIcon from "@mui/icons-material/Payments";
 import { ReactRouterAppProvider } from "@toolpad/core/react-router";
 import { DashboardLayout } from "@toolpad/core/DashboardLayout";
 import { PageContainer } from "@toolpad/core/PageContainer";
@@ -31,6 +34,10 @@ import Sales from "./Component/Dashboard/Report/Sales/Sales";
 import Product from "./Component/Dashboard/Product/Product";
 import Customers from "./Component/Dashboard/Customers/Customers";
 import CustomerDetails from "./Component/Dashboard/Customers/CustomerDetails/CustomerDetails";
+import CustomerTransactions from "./Component/Dashboard/Customers/CustomerTransactions/CustomerTransactions";
+import Debts from "./Component/Dashboard/Debts/Debts";
+import UnpaidBills from "./Component/Dashboard/Debts/UnpaidBills/UnpaidBills";
+import PaymentHistory from "./Component/Dashboard/Debts/PaymentHistory/PaymentHistory";
 import { createHashRouter, Outlet } from "react-router";
 import { RouterProvider } from "react-router";
 import Footer from "./Component/Dashboard/Footer/Footer";
@@ -93,6 +100,16 @@ const NAVIGATION = [
   { segment: "billing", title: "Billing", icon: <ShoppingCartIcon /> },
   { segment: "history", title: "Billing History", icon: <HistoryIcon /> },
   { segment: "customers", title: "Customers", icon: <PeopleIcon /> },
+  {
+    segment: "debts",
+    title: "Debts",
+    icon: <AccountBalanceWalletIcon />,
+    children: [
+      { segment: "customers", title: "Customer Debts", icon: <PeopleIcon /> },
+      { segment: "bills", title: "Unpaid Bills", icon: <ReceiptLongIcon /> },
+      { segment: "payments", title: "Payment History", icon: <PaymentsIcon /> },
+    ],
+  },
   { segment: "payout", title: "Payout", icon: <PaidIcon /> },
   { segment: "appoinment", title: "Appoinment", icon: <DashboardIcon /> },
   { segment: "jobcard", title: "Jobcards", icon: <TaskIcon /> },
@@ -306,6 +323,43 @@ export const router = createHashRouter([
             element: (
               <ProtectedRoute allowedRoles={["admin", "worker"]}>
                 <CustomerDetails />
+              </ProtectedRoute>
+            ),
+          },
+          {
+            path: ":customerId/transactions",
+            element: (
+              <ProtectedRoute allowedRoles={["admin", "worker"]}>
+                <CustomerTransactions />
+              </ProtectedRoute>
+            ),
+          },
+        ],
+      },
+      {
+        path: "debts",
+        children: [
+          {
+            path: "customers",
+            element: (
+              <ProtectedRoute allowedRoles={["admin", "worker"]}>
+                <Debts />
+              </ProtectedRoute>
+            ),
+          },
+          {
+            path: "bills",
+            element: (
+              <ProtectedRoute allowedRoles={["admin", "worker"]}>
+                <UnpaidBills />
+              </ProtectedRoute>
+            ),
+          },
+          {
+            path: "payments",
+            element: (
+              <ProtectedRoute allowedRoles={["admin", "worker"]}>
+                <PaymentHistory />
               </ProtectedRoute>
             ),
           },

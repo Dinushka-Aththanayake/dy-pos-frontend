@@ -6,7 +6,7 @@ import jbl from "../../../../assets/jbl.png";
 import pioneer from "../../../../assets/pioneer.png";
 import lenovo from "../../../../assets/lenovo.png";
 import zunavi from "../../../../assets/zunavi.jpeg";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { formatMoney } from "../../../../posApi";
 import {
   BILL_STATUS_LABELS,
@@ -19,6 +19,7 @@ const PRINT_DELAY_MS = 500;
 
 function BillView() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { billid, autoprint } = location.state || {};
   const billId = billid || location.state?.billid;
   const autoPrint = autoprint || location.state?.autoprint || false;
@@ -65,9 +66,18 @@ function BillView() {
   const finalTotal = totalBill - discount;
   const isOwed = Boolean(bill.finalized) && bill.remainingAmount > 0;
 
+  // Only for the debt pages, which this page has no other way back to.
+  // The class hides it on the printed bill.
+  const backButton = location.state?.showBack && (
+    <button className="print-btn" onClick={() => navigate(-1)}>
+      Back
+    </button>
+  );
+
   if (error) {
     return (
       <div className="print-bill-container">
+        {backButton}
         <p role="alert">{error}</p>
         <button
           className="print-btn"
@@ -81,6 +91,7 @@ function BillView() {
 
   return (
     <div className="print-bill-container">
+      {backButton}
       <button className="print-btn" onClick={handlePrint}>
         Print
       </button>

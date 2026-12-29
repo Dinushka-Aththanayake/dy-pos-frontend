@@ -1,0 +1,82 @@
+/* Payment window. Colours, inputs, buttons and rows come from Billing.css and
+   Checkout.css */
+.payment-bills {
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid #d6e4f0;
+  border-radius: 8px;
+}
+
+.payment-bills table {
+  width: 100%;
+  font-size: 14px;
+  border-collapse: collapse;
+}
+
+.payment-bills th,
+.payment-bills td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid #d6e4f0;
+}
+
+.payment-bills th {
+  position: sticky;
+  top: 0;
+  font-size: 13px;
+  color: #4f6377;
+  background: #f5f9fd;
+}
+
+.payment-bills tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.payment-bills .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-bills .is-overdue {
+  color: #c62828;
+  font-weight: 600;
+}
+
+.payment-bills input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+
+.payment-bills .billing-input.checkout-amount {
+  width: 130px;
+}
+
+.payment-facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 0;
+}
+
+.payment-facts dt {
+  font-size: 13px;
+  color: #4f6377;
+}
+
+.payment-facts dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-facts .is-overdue {
+  color: #c62828;
+}
+
+.payment-amount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
