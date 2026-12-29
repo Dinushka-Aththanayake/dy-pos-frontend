@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import "./Employee.css";
 import { formatDateToISO } from "../../../utils";
-import { fetchAllEmployees } from "../../../employeeService";
-
-let API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { getJson, postJson } from "../../../posApi";
+import { useEmployees } from "../../../useEmployees";
+import LoadError from "../LoadError/LoadError";
 
 // Utility for showing dialogs
 const showDialog = async (options) => {
@@ -21,42 +21,26 @@ const Employee = () => {
   const [password, setPassword] = useState("");
   const [employeeId, setEmployeeId] = useState("");
   const [error, setError] = useState("");
-  const [employee, setEmployee] = useState([]);
+  const {
+    employees: employee,
+    employeesError,
+    loadEmployees,
+  } = useEmployees();
+  const [loadError, setLoadError] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState("");
   const [selectedType, setSelectedType] = useState("");
   const [message, setMessage] = useState("");
 
-  // Load employees using the dedicated service
-  useEffect(() => {
-    fetchAllEmployees()
-      .then((data) => setEmployee(data))
-      .catch((error) => {
-        console.error("Failed to load employees:", error);
-        setEmployee([]);
-      });
-  }, []);
-
-  const fetchRecords = async () => {
+  const fetchRecords = async (query = "") => {
+    setLoadError("");
     try {
-      const token = localStorage.getItem("access_token");
-      const response = await fetch(`${API_BASE_URL}/attendances/search`, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setRecords(data);
-      } else {
-        console.error("Failed to fetch attendance records");
-      }
+      const data = await getJson(`/attendances/search?${query}`);
+      setRecords(Array.isArray(data) ? data : []);
     } catch (error) {
-      console.error("Error fetching attendance records:", error);
+      setRecords([]);
+      setLoadError(`Attendance not loaded: ${error.message}`);
     }
   };
 
@@ -65,94 +49,48 @@ const Employee = () => {
   }, []);
 
   const handleInOutBar = async (empId) => {
+    let type;
     try {
-      const token = localStorage.getItem("access_token");
-      let type = "IN"; // Default to IN
-
-      const statusResponse = await fetch(
-        `${API_BASE_URL}/attendances/status?employeeId=${empId}`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
+      // The new record is the opposite of the last one
+      const last = await getJson(
+        `/attendances/status?employeeId=${encodeURIComponent(empId)}`
       );
-
-      if (statusResponse.status === 200) {
-        const statusData = await statusResponse.json();
-        if (statusData?.type === "IN") {
-          type = "OUT";
-        } else if (statusData?.type === "OUT") {
-          type = "IN";
-        }
-      }
-
-      const recordResponse = await fetch(`${API_BASE_URL}/attendances/record`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ employeeId: empId, type }),
-      });
-
-      if (recordResponse.ok) {
-        setMessage(`Attendance marked as ${type}`);
-        // Hide after 1 second
-        setTimeout(() => {
-          setMessage("");
-        }, 1000);
-        fetchRecords();
-        setEmployeeId(""); // Clear barcode input
-        setCurrentName(""); // Clear username input
-        setPassword(""); // Clear password input
-      } else {
-        await showDialog({
-          type: "error",
-          title: "Attendance Failed",
-          message: "Failed to record attendance.",
-        });
-      }
+      type = last?.type === "IN" ? "OUT" : "IN";
+      await postJson("/attendances/record", { employeeId: empId, type });
     } catch (error) {
-      console.error("Error during attendance marking:", error);
       await showDialog({
         type: "error",
-        title: "Error",
-        message: "An error occurred while marking attendance.",
+        title: "Attendance Failed",
+        message: `Attendance was not marked. ${error.message}`,
       });
+      return;
     }
+
+    setMessage(`Attendance marked as ${type}`);
+    // Hide after 1 second
+    setTimeout(() => {
+      setMessage("");
+    }, 1000);
+    fetchRecords();
+    setEmployeeId(""); // Clear barcode input
+    setCurrentName(""); // Clear username input
+    setPassword(""); // Clear password input
   };
 
   const handleInOutAuth = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ username: currentName, password }),
+      const data = await postJson("/auth/login", {
+        username: currentName,
+        password,
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        const empId = data.employee.id;
-        setEmployeeId(empId);
-        handleInOutBar(empId);
-      } else {
-        await showDialog({
-          type: "error",
-          title: "Login Failed",
-          message: data.message || "Invalid username or password",
-        });
-      }
+      const empId = data.employee.id;
+      setEmployeeId(empId);
+      handleInOutBar(empId);
     } catch (err) {
       await showDialog({
         type: "error",
-        title: "Error",
-        message: "Server error. Please try again later.",
+        title: "Login Failed",
+        message: err.message,
       });
     }
   };
@@ -163,12 +101,9 @@ const Employee = () => {
       )
     : records;
 
-  const handleSearch = async () => {
+  const handleSearch = () => {
+    const queryParams = new URLSearchParams();
     try {
-      const token = localStorage.getItem("access_token");
-
-      const queryParams = new URLSearchParams();
-
       if (selectedEmployee) queryParams.append("employeeId", selectedEmployee);
       if (selectedType) queryParams.append("type", selectedType);
       if (startDate)
@@ -178,26 +113,12 @@ const Employee = () => {
         );
       if (endDate)
         queryParams.append("recordedBefore", formatDateToISO(endDate, "23:59"));
-
-      const url = `${API_BASE_URL}/attendances/search?${queryParams.toString()}`;
-
-      const response = await fetch(url, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setRecords(data);
-      } else {
-        console.error("Failed to fetch filtered records");
-      }
     } catch (error) {
-      console.error("Error during search:", error);
+      setRecords([]);
+      setLoadError(error.message);
+      return;
     }
+    fetchRecords(queryParams.toString());
   };
 
   return (
@@ -246,6 +167,9 @@ const Employee = () => {
               Search
             </button>
           </div>
+          {employeesError && (
+            <LoadError message={employeesError} onRetry={loadEmployees} />
+          )}
           <div
             style={{
               marginTop: "20px",
@@ -282,6 +206,13 @@ const Employee = () => {
                 </tr>
               </thead>
               <tbody>
+                {loadError && (
+                  <tr>
+                    <td colSpan="4" style={{ textAlign: "center" }}>
+                      <LoadError message={loadError} onRetry={handleSearch} />
+                    </td>
+                  </tr>
+                )}
                 {filteredRecords.map((record, index) => (
                   <tr key={index}>
                     <td>{record.employee.firstName}</td>

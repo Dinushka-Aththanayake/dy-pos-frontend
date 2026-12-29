@@ -3,8 +3,8 @@ import "./Appoinment.css";
 import { useNavigate } from "react-router-dom";
 import { formatDateToISO } from "../../../utils";
 import { CheckBox } from "@mui/icons-material";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { getJson, postJson } from "../../../posApi";
+import LoadError from "../LoadError/LoadError";
 
 // Utility for showing dialogs
 const showDialog = async (options) => {
@@ -41,55 +41,32 @@ function Appointment() {
   const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedBranch, setSelectedBranch] = useState("All");
-  const [isPending, setIsPending] = useState(false);
+  const [isPending, setIsPending] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    const token = localStorage.getItem("access_token");
-
-    fetch(`${API_BASE_URL}/branches/findAll`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((response) => response.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setBranches(data);
-        } else {
-          console.error("Unexpected response format:", data);
-          setBranches([]);
-        }
-      })
+    // Only used by the branch filter, which is not on the screen
+    getJson("/branches/findAll")
+      .then((data) => setBranches(Array.isArray(data) ? data : []))
       .catch((error) => console.error("Error fetching branches!", error));
   }, []);
 
-  const fetchAppointments = async () => {
-    const token = localStorage.getItem("access_token");
-
+  const loadAppointments = async (query = "") => {
+    setLoadError("");
     try {
-      const response = await fetch(`${API_BASE_URL}/appointments/search`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      const data = await response.json();
-
-      if (Array.isArray(data)) {
-        setAppointments(data);
-        setFilteredAppointments(data);
-      } else {
-        console.error("Unexpected response format:", data);
-        setAppointments([]);
-        setFilteredAppointments([]);
-      }
+      const data = await getJson(`/appointments/search?${query}`);
+      const list = Array.isArray(data) ? data : [];
+      setFilteredAppointments(list);
+      return list;
     } catch (error) {
-      console.error("Error fetching appointments!", error);
+      setFilteredAppointments([]);
+      setLoadError(`Appointments not loaded: ${error.message}`);
+      return [];
     }
+  };
+
+  const fetchAppointments = async () => {
+    setAppointments(await loadAppointments("status=PENDING"));
   };
 
   useEffect(() => {
@@ -99,55 +76,35 @@ function Appointment() {
   const handleSearch = (pendingOnly = isPending) => {
     // New results: drop the user's pick so the panel falls back to the top row
     setSelectedAppointment(null);
-    const token = localStorage.getItem("access_token");
-    const url = new URL(`${API_BASE_URL}/appointments/search`);
+    const params = new URLSearchParams();
 
     if (searchPlate.trim() !== "") {
-      url.searchParams.append("numPlate", searchPlate.trim().toUpperCase());
+      params.append("numPlate", searchPlate.trim().toUpperCase());
     }
 
     if (selectedDate) {
-      url.searchParams.append(
-        "afterDate",
-        formatDateToISO(selectedDate, "00:00")
-      );
-      url.searchParams.append(
-        "beforeDate",
-        formatDateToISO(selectedDate, "23:59")
-      );
+      try {
+        params.append("afterDate", formatDateToISO(selectedDate, "00:00"));
+        params.append("beforeDate", formatDateToISO(selectedDate, "23:59"));
+      } catch (error) {
+        setFilteredAppointments([]);
+        setLoadError(error.message);
+        return;
+      }
     }
 
     if (pendingOnly) {
-      url.searchParams.append("status", "PENDING");
+      params.append("status", "PENDING");
     }
 
     if (selectedBranch !== "All") {
       const branchObj = branches.find((b) => b.name === selectedBranch);
       if (branchObj) {
-        url.searchParams.append("branchId", branchObj.id);
+        params.append("branchId", branchObj.id);
       }
     }
 
-    fetch(url.toString(), {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((response) => response.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setFilteredAppointments(data);
-        } else {
-          console.error("Unexpected search response format:", data);
-          setFilteredAppointments([]);
-        }
-      })
-      .catch((error) => {
-        console.error("Error searching appointments!", error);
-        setFilteredAppointments([]);
-      });
+    loadAppointments(params.toString());
   };
 
   const handleDateChange = (e) => {
@@ -170,41 +127,23 @@ function Appointment() {
     });
     if (!confirmed) return;
 
-    const token = localStorage.getItem("access_token");
     try {
-      const response = await fetch(`${API_BASE_URL}/appointments/cancel`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ id: appointmentId }),
-      });
-
-      if (response.ok) {
-        await showDialog({
-          type: "info",
-          message: "Appointment canceled successfully.",
-        });
-        // Refresh with the current filters so the pending-only view stays applied
-        handleSearch();
-        setSelectedAppointment(null);
-      } else {
-        const errorData = await response.json();
-        await showDialog({
-          type: "error",
-          title: "Cancel Failed",
-          message: `Failed to cancel the appointment: ${errorData.message}`,
-        });
-      }
+      await postJson("/appointments/cancel", { id: appointmentId });
     } catch (error) {
-      console.error("Error canceling appointment:", error);
       await showDialog({
         type: "error",
-        title: "Error",
-        message: "An error occurred while canceling the appointment.",
+        title: "Cancel Failed",
+        message: `The appointment was not cancelled. ${error.message}`,
       });
+      return;
     }
+    await showDialog({
+      type: "info",
+      message: "Appointment canceled successfully.",
+    });
+    // Refresh with the current filters so the pending-only view stays applied
+    handleSearch();
+    setSelectedAppointment(null);
   };
 
   const handleAppointmentClick = (appointment) => {
@@ -256,38 +195,19 @@ function Appointment() {
       return;
     }
 
-    const token = localStorage.getItem("access_token");
-
     try {
-      const response = await fetch(`${API_BASE_URL}/appointments/complete`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ id: displayedAppointment.id }),
-      });
-
-      if (response.ok) {
-        Navigate("/jobcard/new", {
-          state: { appointments: displayedAppointment },
-        });
-      } else {
-        const errorData = await response.json();
-        await showDialog({
-          type: "error",
-          title: "Error",
-          message: errorData.message || "Failed to complete appointment.",
-        });
-      }
+      await postJson("/appointments/complete", { id: displayedAppointment.id });
     } catch (error) {
-      console.error("Error completing appointment:", error);
       await showDialog({
         type: "error",
-        title: "Error",
-        message: error.message || "Failed to complete appointment.",
+        title: "Job Card Not Started",
+        message: `The appointment was not completed. ${error.message}`,
       });
+      return;
     }
+    Navigate("/jobcard/new", {
+      state: { appointments: displayedAppointment },
+    });
   };
 
   const handleEdit = async () => {
@@ -361,6 +281,7 @@ function Appointment() {
                 <tr>
                   <th scope="col" className="is-num is-index">#</th>
                   <th scope="col">Vehicle Number</th>
+                  <th scope="col">Customer Name</th>
                   <th scope="col" className="is-num">Date</th>
                   <th scope="col">Branch</th>
                   <th scope="col" className="is-status">Status</th>
@@ -369,8 +290,15 @@ function Appointment() {
               <tbody>
                 {sortedAppointments.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="ap-empty">
-                      No appointments found.
+                    <td colSpan={6} className="ap-empty">
+                      {loadError ? (
+                        <LoadError
+                          message={loadError}
+                          onRetry={() => handleSearch()}
+                        />
+                      ) : (
+                        "No appointments found."
+                      )}
                     </td>
                   </tr>
                 ) : (
@@ -392,6 +320,7 @@ function Appointment() {
                       >
                         <td className="is-num is-index">{index + 1}</td>
                         <td className="is-plate">{appointment.numPlate}</td>
+                        <td>{appointment.customerName}</td>
                         <td className="is-num">
                           {formatDate(appointment.datetime).date}
                         </td>

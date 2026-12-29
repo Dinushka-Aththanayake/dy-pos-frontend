@@ -5,14 +5,15 @@ import Autocomplete from "@mui/material/Autocomplete";
 
 import { showConfirm, showDialog } from "../../../dialogs";
 import { getJson, isAdmin, parseWholeNumber, postJson } from "../../../posApi";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import LoadError from "../LoadError/LoadError";
 
 // The largest number the database can store as a barcode
 const MAX_BARCODE = 2147483647;
 
 function Product() {
   const [products, setProducts] = useState([]);
+  // Barcode -> date of its first stock, used to show the newest product first
+  const [firstStock, setFirstStock] = useState({});
   const [searchTerm, setSearchTerm] = useState("");
   const [barCode, setBarCode] = useState("");
   const [name, setName] = useState("");
@@ -22,58 +23,69 @@ function Product() {
   const [brands, setBrands] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [optionsError, setOptionsError] = useState("");
   const [saving, setSaving] = useState(false);
   // Locks at once; the disabled button only appears after the next redraw
   const savingRef = useRef(false);
   // null = the form creates a new product, otherwise it edits this product
   const [editingProduct, setEditingProduct] = useState(null);
   const admin = isAdmin();
-  const token = localStorage.getItem("access_token");
 
-  const filterProduct = products.filter((product) => {
-    const matchesSearch =
-      product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      product.barCode.toString().includes(searchTerm);
-    return matchesSearch;
-  });
+  // Newest first. The server does not save when a product was added, so the
+  // date of its first stock is used. A product without stock counts as new.
+  const compareNewest = (a, b) => {
+    const dateA = firstStock[a.barCode] ?? "9999";
+    const dateB = firstStock[b.barCode] ?? "9999";
+    if (dateA !== dateB) return dateA < dateB ? 1 : -1;
+    return b.barCode - a.barCode;
+  };
+
+  const filterProduct = products
+    .filter((product) => {
+      const matchesSearch =
+        product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        product.barCode.toString().includes(searchTerm);
+      return matchesSearch;
+    })
+    .sort(compareNewest);
 
   const loadProducts = () => {
     setLoading(true);
     setLoadError("");
-    getJson("/products/search")
-      .then((data) => setProducts(Array.isArray(data) ? data : []))
+    Promise.all([
+      getJson("/products/search"),
+      // Only used for the order, so the list still shows without it
+      getJson("/inventories/search").catch(() => []),
+    ])
+      .then(([data, stock]) => {
+        const dates = {};
+        (Array.isArray(stock) ? stock : []).forEach(({ product, created }) => {
+          const first = dates[product.barCode];
+          if (!first || created < first) dates[product.barCode] = created;
+        });
+        setFirstStock(dates);
+        setProducts(Array.isArray(data) ? data : []);
+      })
       .catch((error) => setLoadError(error.message))
       .finally(() => setLoading(false));
   };
 
+  // The categories and brands that can be chosen in the form
+  const loadOptions = () => {
+    setOptionsError("");
+    Promise.all([getJson("/products/categories"), getJson("/products/brands")])
+      .then(([categoryList, brandList]) => {
+        if (Array.isArray(categoryList)) setCategories(categoryList);
+        if (Array.isArray(brandList)) setBrands(brandList);
+      })
+      .catch((error) =>
+        setOptionsError(`Categories and brands not loaded: ${error.message}`)
+      );
+  };
+
   useEffect(() => {
     loadProducts();
-
-    fetch(`${API_BASE_URL}/products/categories`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((response) => response.json())
-      .then((data) => {
-        if (Array.isArray(data)) setCategories(data);
-      })
-      .catch((error) => console.error("Error fetching categories!", error));
-
-    fetch(`${API_BASE_URL}/products/brands`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((response) => response.json())
-      .then((data) => {
-        if (Array.isArray(data)) setBrands(data);
-      })
-      .catch((error) => console.error("Error fetching brands!", error));
+    loadOptions();
   }, []);
 
   const fillForm = (product) => {
@@ -169,6 +181,11 @@ function Product() {
         ...changes,
       });
       const product = { ...editingProduct, ...updated };
+      // Keep its place in the list when the barcode changes
+      setFirstStock((prev) => ({
+        ...prev,
+        [product.barCode]: prev[editingProduct.barCode],
+      }));
       setProducts((prev) =>
         prev.map((row) => (row.barCode === editingProduct.barCode ? product : row))
       );
@@ -204,58 +221,34 @@ function Product() {
       });
       return;
     }
-    const requestData = { barCode, name, category, brand };
+    const newBarCode = parseWholeNumber(barCode);
+    if (!(newBarCode >= 1 && newBarCode <= MAX_BARCODE)) {
+      await showDialog({
+        type: "error",
+        title: "Check the barcode",
+        message: `The barcode must be a whole number from 1 to ${MAX_BARCODE}.`,
+      });
+      return;
+    }
+    const requestData = { barCode: newBarCode, name, category, brand };
     savingRef.current = true;
     setSaving(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/products/create`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(requestData),
+      await postJson("/products/create", requestData);
+      await showDialog({
+        type: "info",
+        message: "Product created successfully!",
       });
-
-      if (response.ok) {
-        await showDialog({
-          type: "info",
-          message: "Product created successfully!",
-        });
-        setBarCode("");
-        setName("");
-        setCategory("");
-        setBrand("");
-
-        const updatedProducts = await fetch(`${API_BASE_URL}/products/search`, {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        }).then((res) => res.json());
-
-        setProducts(updatedProducts);
-      } else {
-        await showDialog({
-          type: "error",
-          title: "Create Failed",
-          message: "Failed to create product. Please try again.",
-        });
-      }
+      setBarCode("");
+      setName("");
+      setCategory("");
+      setBrand("");
+      loadProducts();
     } catch (error) {
-      console.error("Error creating product:", error);
-
-      let msg = error.response?.data?.message;
-
-      if (Array.isArray(msg)) {
-        msg = msg.join("\n");
-      }
-
       await showDialog({
         type: "error",
-        title: "Error",
-        message: msg || "Error creating product. Please try again.",
+        title: "Create Failed",
+        message: `The product was not created. ${error.message}`,
       });
     } finally {
       savingRef.current = false;
@@ -391,6 +384,9 @@ function Product() {
                     </small>
                   )}
                 </div>
+              )}
+              {optionsError && (
+                <LoadError message={optionsError} onRetry={loadOptions} />
               )}
               <div className="form-group2">
                 <label>Barcode:</label>

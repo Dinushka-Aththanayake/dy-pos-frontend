@@ -14,7 +14,11 @@
 export function formatDateToISO(date, time) {
   console.log(date, time);
   if (!date) return null;
-  return new Date(`${date}T${time}`).toISOString();
+  const parsed = new Date(`${date}T${time}`);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error("The date is not correct. The year must have 4 digits.");
+  }
+  return parsed.toISOString();
 }
 
 /**

@@ -1,7 +1,5 @@
 import React, { useState } from "react";
-import axios from "axios";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { postJson } from "../../../../posApi";
 
 // Utility for showing dialogs
 const showDialog = async (options) => {
@@ -13,7 +11,6 @@ const showDialog = async (options) => {
 };
 
 function RegisterUser() {
-  const token = localStorage.getItem("access_token");
   const [formData, setFormData] = useState({
     username: "",
     password: "",
@@ -72,33 +69,17 @@ function RegisterUser() {
     };
 
     try {
-      const response = await axios.post(
-        `${API_BASE_URL}/employees/create`,
-        payload,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-      window.electronAPI.showMessageBox({
+      await postJson("/employees/create", payload);
+      await showDialog({
         type: "info",
         message: "User registered successfully!",
       });
       handleCancel();
     } catch (error) {
-      let msg = error.response?.data?.message;
-
-      if (Array.isArray(msg)) {
-        msg = msg.join("\n");
-      }
-
-      console.error("Error creating user:", error);
       await showDialog({
         type: "error",
         title: "Registration Failed",
-        message:
-          msg || "Failed to register user. Check the inputs or try again.",
+        message: error.message,
       });
     }
   };

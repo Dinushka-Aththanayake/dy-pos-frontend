@@ -96,6 +96,24 @@
   font-size: 16px;
 }
 
+/* Payment status, on the screen only */
+.bill-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: #003366;
+  background: #f4faff;
+  border: 1px solid #d0e1f9;
+  border-radius: 5px;
+}
+
+.bill-overdue {
+  color: #c62828;
+}
+
 .print-btn:hover {
   background-color: #42a5f5;
 }
@@ -190,6 +208,10 @@
     padding: 0;
     border-radius: 0;
     width: 100%;
+  }
+
+  .bill-status {
+    display: none;
   }
 
   .print-btn {

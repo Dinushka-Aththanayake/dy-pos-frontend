@@ -1,9 +1,12 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import "./NewAppoinment.css";
 import { useNavigate, useLocation } from "react-router-dom";
 import { formatDateToISO, formatDateToLocalString } from "../../../../utils";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { getJson, postJson } from "../../../../posApi";
+import { explainBookingError, findBookingProblems } from "../../../../bookingErrors";
+import { useCustomerPicker } from "../../../../useCustomerPicker";
+import CustomerFields from "../../CustomerFields/CustomerFields";
+import LoadError from "../../LoadError/LoadError";
 
 // Utility for showing dialogs
 const showDialog = async (options) => {
@@ -18,24 +21,27 @@ function NewAppointment() {
   const navigate = useNavigate();
   const location = useLocation();
   const editAppointment = location.state?.appointmentsss || null;
-  const [numPlate, setNumPlate] = useState("");
+  const picker = useCustomerPicker({
+    name: editAppointment?.customerName,
+    telephone: editAppointment?.customerTelephone,
+    numPlate: editAppointment?.numPlate,
+  });
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [appointments, setAppointments] = useState([]);
   const [filteredAppointments, setFilteredAppointments] = useState([]);
-  const [customerName, setCustomerName] = useState("");
-  const [customerTelephone, setcustomerTelephone] = useState("");
   const [description, setDescription] = useState("");
   const branchId = 1;
+  const [saving, setSaving] = useState(false);
+  // Locks at once; the disabled button only appears after the next redraw
+  const savingRef = useRef(false);
 
-  const token = localStorage.getItem("access_token");
+  const [loadError, setLoadError] = useState("");
 
   // Pre-fill form fields if editing
   useEffect(() => {
     if (editAppointment) {
-      setNumPlate(editAppointment.numPlate || "");
-      setCustomerName(editAppointment.customerName || "");
-      setcustomerTelephone(editAppointment.customerTelephone || "");
+      setDescription(editAppointment.description || "");
 
       if (editAppointment.datetime) {
         const datetime = formatDateToLocalString(
@@ -50,93 +56,71 @@ function NewAppointment() {
   }, [editAppointment]);
 
   const handleConfirm = async () => {
-    const datetime = formatDateToISO(date, time);
-    const branchInt = branchId ? parseInt(branchId, 10) : 1;
-
-    const requestData = {
-      numPlate,
-      datetime,
-      customerName,
-      customerTelephone,
-      branchId: branchInt,
-      description,
-    };
-
-    // Include ID for update
-    if (editAppointment?.id) {
-      requestData.id = editAppointment.id;
-    }
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/appointments/upsert`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(requestData),
-      });
-
-      if (response.ok) {
-        await showDialog({
-          type: "info",
-          message: editAppointment
-            ? "Appointment updated successfully!"
-            : "Appointment created successfully!",
-        });
-        navigate("/appoinment");
-      } else {
-        await showDialog({
-          type: "error",
-          title: "Save Failed",
-          message: "Failed to save appointment. Please try again.",
-        });
-      }
-    } catch (error) {
-      console.error("Error saving appointment:", error);
-
-      let msg = error.response?.data?.message;
-
-      if (Array.isArray(msg)) {
-        msg = msg.join("\n");
-      }
-
+    if (savingRef.current) return;
+    const problems = findBookingProblems(picker);
+    if (!date || !time) problems.push("Choose the Date and the Time.");
+    if (problems.length > 0) {
       await showDialog({
         type: "error",
-        title: "Error",
-        message: msg || "Error saving appointment. Please try again.",
+        title: "Appointment Not Saved",
+        message: problems.join("\n"),
       });
+      return;
+    }
+
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const requestData = {
+        numPlate: picker.numPlate.trim(),
+        datetime: formatDateToISO(date, time),
+        customerName: picker.name,
+        customerTelephone: picker.telephone,
+        branchId,
+        description,
+      };
+
+      // Include ID for update
+      if (editAppointment?.id) {
+        requestData.id = editAppointment.id;
+      }
+
+      await postJson("/appointments/upsert", requestData);
+      await showDialog({
+        type: "info",
+        message: editAppointment
+          ? "Appointment updated successfully!"
+          : "Appointment created successfully!",
+      });
+      navigate("/appoinment");
+    } catch (error) {
+      console.error("Error saving appointment:", error);
+      await showDialog({
+        type: "error",
+        title: "Appointment Not Saved",
+        message: `The appointment was not saved.\n${explainBookingError(error, picker)}`,
+      });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
   const fetchAppointmentsByDate = async (selectedDate) => {
     setFilteredAppointments([]);
+    setLoadError("");
     if (!selectedDate) return;
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/appointments/search?afterDate=${formatDateToISO(selectedDate, "00:00")}&beforeDate=${formatDateToISO(selectedDate, "23:59")}`,
-        {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        }
+      const data = await getJson(
+        `/appointments/search?afterDate=${formatDateToISO(selectedDate, "00:00")}&beforeDate=${formatDateToISO(selectedDate, "23:59")}`
       );
-
-      const data = await response.json();
-
-      if (Array.isArray(data)) {
-        setAppointments(data);
-        setFilteredAppointments(data);
-      } else {
-        setAppointments([]);
-        setFilteredAppointments([]);
-        console.error("Unexpected response format:", data);
-      }
+      const list = Array.isArray(data) ? data : [];
+      setAppointments(list);
+      setFilteredAppointments(list);
     } catch (error) {
-      console.error("Error fetching appointments by date:", error);
+      setAppointments([]);
+      setLoadError(`Appointments not loaded: ${error.message}`);
     }
   };
 
@@ -166,14 +150,11 @@ function NewAppointment() {
       <div className="new-appointment-container">
         <div className="appointment-form-box">
           <form onSubmit={(e) => e.preventDefault()}>
-            <div className="form-group">
-              <label>Vehicle Number:</label>
-              <input
-                type="text"
-                value={numPlate}
-                onChange={(e) => setNumPlate(e.target.value.toUpperCase())}
-              />
-            </div>
+            <CustomerFields
+              picker={picker}
+              idPrefix="appointment"
+              fieldClassName="form-group"
+            />
             <div className="form-group">
               <label>Date:</label>
               <input
@@ -191,22 +172,6 @@ function NewAppointment() {
               />
             </div>
             <div className="form-group">
-              <label>Customer Name:</label>
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-              />
-            </div>
-            <div className="form-group">
-              <label>Mobile Number:</label>
-              <input
-                type="text"
-                value={customerTelephone}
-                onChange={(e) => setcustomerTelephone(e.target.value)}
-              />
-            </div>
-            <div className="form-group">
               <label>Description:</label>
               <input
                 type="text"
@@ -216,7 +181,11 @@ function NewAppointment() {
             </div>
           </form>
           <div className="button-group">
-            <button className="confirm-btn9" onClick={handleConfirm}>
+            <button
+              className="confirm-btn9"
+              onClick={handleConfirm}
+              disabled={saving}
+            >
               {editAppointment ? "Update" : "Confirm"}
             </button>
             <button
@@ -252,7 +221,14 @@ function NewAppointment() {
               ) : (
                 <tr>
                   <td colSpan="3" style={{ textAlign: "center" }}>
-                    No appointments for selected date.
+                    {loadError ? (
+                      <LoadError
+                        message={loadError}
+                        onRetry={() => fetchAppointmentsByDate(date)}
+                      />
+                    ) : (
+                      "No appointments for selected date."
+                    )}
                   </td>
                 </tr>
               )}

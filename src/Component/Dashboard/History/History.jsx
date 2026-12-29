@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import "./History.css";
 import { useNavigate } from "react-router-dom";
 import { div } from "framer-motion/client";
 import { formatDateToISO } from "../../../utils";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { BILL_STATUS_LABELS, toSriLankaDay } from "../../../billHelpers";
+import { getJson } from "../../../posApi";
+import LoadError from "../LoadError/LoadError";
 
 // Utility for showing dialogs
 const showDialog = async (options) => {
@@ -26,27 +27,21 @@ function History() {
   });
   const [searchTriggered, setSearchTriggered] = useState(false);
   const [totalSearchedBillsPrice, setTotalSearchedBillsPrice] = useState(0);
-  const token = localStorage.getItem("access_token");
+  const [loadError, setLoadError] = useState("");
+  // A search stops the first load, so its late reply cannot replace the result
+  const firstLoadRef = useRef(null);
 
   // Fetch all bills on initial load
   useEffect(() => {
-    fetch(`${API_BASE_URL}/bills/search`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((response) => response.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setBills(data);
-        } else {
-          console.error("Unexpected response format:", data);
-          setBills([]);
-        }
-      })
-      .catch((error) => console.error("Error fetching bills!", error));
+    const controller = new AbortController();
+    firstLoadRef.current = controller;
+    getJson("/bills/search", { signal: controller.signal })
+      .then((data) => setBills(Array.isArray(data) ? data : []))
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setLoadError(`Bills not loaded: ${error.message}`);
+      });
+    return () => controller.abort();
   }, []);
 
   // Handle form input change
@@ -79,55 +74,41 @@ function History() {
   };
 
   // Handle Search with query parameters
-  const handleSearch = () => {
-    const url = new URL(`${API_BASE_URL}/bills/search`);
+  const handleSearch = async () => {
+    firstLoadRef.current?.abort();
+    setLoadError("");
+    try {
+      const params = new URLSearchParams();
 
-    if (searchParams.id.trim() !== "") {
-      url.searchParams.append("id", searchParams.id.trim());
+      if (searchParams.id.trim() !== "") {
+        params.append("id", searchParams.id.trim());
+      }
+
+      if (searchParams.customerNumPlate.trim() !== "") {
+        params.append(
+          "customerNumPlate",
+          searchParams.customerNumPlate.trim().toUpperCase()
+        );
+      }
+
+      if (searchParams.finalizedAfter) {
+        params.append("finalizedAfter", formatDateToISO(searchParams.finalizedAfter, "00:00"));
+      }
+
+      if (searchParams.finalizedBefore) {
+        params.append("finalizedBefore", formatDateToISO(searchParams.finalizedBefore, "23:59"));
+      }
+
+      const data = await getJson(`/bills/search?${params.toString()}`);
+      const found = Array.isArray(data) ? data : [];
+      setBills(found);
+      setSearchTriggered(true);
+      setTotalSearchedBillsPrice(calculateAllBillsTotal(found));
+    } catch (error) {
+      setBills([]);
+      setSearchTriggered(false);
+      setLoadError(`Bills not loaded: ${error.message}`);
     }
-
-    if (searchParams.customerNumPlate.trim() !== "") {
-      url.searchParams.append(
-        "customerNumPlate",
-        searchParams.customerNumPlate.trim().toUpperCase()
-      );
-    }
-
-    if (searchParams.finalizedAfter) {
-      url.searchParams.append("finalizedAfter", formatDateToISO(searchParams.finalizedAfter, "00:00"));
-    }
-
-    if (searchParams.finalizedBefore) {
-      url.searchParams.append("finalizedBefore", formatDateToISO(searchParams.finalizedBefore, "23:59"));
-    }
-
-    fetch(url.toString(), {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((response) => response.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setBills(data);
-          setSearchTriggered(true);
-          const total = calculateAllBillsTotal(data);
-          setTotalSearchedBillsPrice(total);
-        } else {
-          console.error("Unexpected response format:", data);
-          setBills([]);
-          setSearchTriggered(false);
-        }
-      })
-      .catch((error) => {
-        console.error("Error during search!", error);
-        setBills([]);
-        setSearchTriggered(false);
-      });
-
-    console.log("Search URL:", url.toString());
   };
 
   return (
@@ -202,6 +183,10 @@ function History() {
                   <th>Customer Name</th>
                   <th>Mobile Number</th>
                   <th>Total Price (Rs)</th>
+                  <th>Paid (Rs)</th>
+                  <th>Remaining (Rs)</th>
+                  <th>Due Date</th>
+                  <th>Status</th>
                   <th>Date</th>
                   <th>Action</th>
                 </tr>
@@ -210,10 +195,14 @@ function History() {
                 {bills.length === 0 ? (
                   <tr>
                     <td
-                      colSpan="7"
+                      colSpan="11"
                       style={{ textAlign: "center", padding: "10px" }}
                     >
-                      No bills found.
+                      {loadError ? (
+                        <LoadError message={loadError} onRetry={handleSearch} />
+                      ) : (
+                        "No bills found."
+                      )}
                     </td>
                   </tr>
                 ) : (
@@ -223,7 +212,36 @@ function History() {
                       <td>{bill.customerNumPlate || "-"}</td>
                       <td>{bill.customerName || "-"}</td>
                       <td>{bill.customerTelephone || "-"}</td>
-                      <td>{calculateTotal(bill).toFixed(2)}</td>
+                      <td>
+                        {bill.finalized
+                          ? Number(bill.totalAmount).toFixed(2)
+                          : calculateTotal(bill).toFixed(2)}
+                      </td>
+                      {/* Bills on hold have no payment yet */}
+                      <td>
+                        {bill.finalized
+                          ? Number(bill.paidAmount).toFixed(2)
+                          : "-"}
+                      </td>
+                      <td>
+                        {bill.finalized
+                          ? Number(bill.remainingAmount).toFixed(2)
+                          : "-"}
+                      </td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        {bill.finalized &&
+                        bill.remainingAmount > 0 &&
+                        bill.dueDate
+                          ? toSriLankaDay(bill.dueDate)
+                          : "-"}
+                      </td>
+                      <td>
+                        {BILL_STATUS_LABELS[bill.paymentStatus] ||
+                          bill.paymentStatus}
+                        {bill.isOverdue && (
+                          <span className="history-overdue">Overdue</span>
+                        )}
+                      </td>
                       <td>
                         {bill.finalized
                           ? new Date(bill.finalized).toLocaleDateString()

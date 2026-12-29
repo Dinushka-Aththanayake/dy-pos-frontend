@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
 import "./Sales.css";
 import { formatDateToISO, formatDateToLocalString } from "../../../../utils";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { getJson } from "../../../../posApi";
+import LoadError from "../../LoadError/LoadError";
 
 function Sales() {
   const [branch, setBranch] = useState("All");
@@ -10,13 +10,14 @@ function Sales() {
   const [endDate, setEndDate] = useState("");
   const [barcode, setBarcode] = useState("");
   const [data, setData] = useState([]);
-  const token = localStorage.getItem("access_token");
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     fetchSalesData(); // initial load without filters
   }, []);
 
   const fetchSalesData = async (filters = {}) => {
+    setLoadError("");
     try {
       const queryParams = new URLSearchParams();
 
@@ -26,29 +27,15 @@ function Sales() {
       if (filters.finalizedBefore)
         queryParams.append("finalizedBefore", formatDateToISO(filters.finalizedBefore, "23:59"));
 
-      const url = `${API_BASE_URL}/items/search?${queryParams.toString()}`;
-
-      const response = await fetch(url, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        console.log(result);
-        const updated = result.map((item) => ({
-          ...item,
-          profit: item.salesPrice - item.price,
-        }));
-        setData(updated);
-      } else {
-        console.error("Failed to fetch sales data.");
-      }
+      const result = await getJson(`/items/search?${queryParams.toString()}`);
+      const updated = (Array.isArray(result) ? result : []).map((item) => ({
+        ...item,
+        profit: item.salesPrice - item.price,
+      }));
+      setData(updated);
     } catch (error) {
-      console.error("Error:", error);
+      setData([]);
+      setLoadError(`Sales not loaded: ${error.message}`);
     }
   };
 
@@ -154,6 +141,13 @@ function Sales() {
               </tr>
             </thead>
             <tbody>
+              {loadError && (
+                <tr>
+                  <td colSpan="10" style={{ textAlign: "center" }}>
+                    <LoadError message={loadError} onRetry={handleSearch} />
+                  </td>
+                </tr>
+              )}
               {data.map((item, index) => (
                 <tr key={item.id || index}>
                   <td>{index + 1}</td>

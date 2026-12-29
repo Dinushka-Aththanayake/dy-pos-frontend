@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useState, useEffect, useMemo } from "react";
 import { div, s } from "framer-motion/client";
 import { formatDateToISO } from "../../../utils";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { getJson } from "../../../posApi";
+import LoadError from "../LoadError/LoadError";
 
 // Utility for showing dialogs
 const showDialog = async (options) => {
@@ -19,6 +19,7 @@ function JobCard() {
   const Navigate = useNavigate();
   const [jobCards, setJobCards] = useState([]);
   const [selectedJobCard, setSelectedJobCard] = useState(null);
+  const [loadError, setLoadError] = useState("");
 
   const [searchNumPlate, setSearchNumPlate] = useState("");
   const [createdAfter, setCreatedAfter] = useState("");
@@ -36,30 +37,17 @@ function JobCard() {
     };
   };
 
-  const fetchJobCards = (params = {}) => {
-    const token = localStorage.getItem("access_token");
-    const queryParams = new URLSearchParams(params).toString();
-    const url = `${API_BASE_URL}/jobCards/search${
-      queryParams ? `?${queryParams}` : ""
-    }`;
-
-    fetch(url, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((response) => response.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setJobCards(data);
-        } else {
-          console.error("Unexpected response format:", data);
-          setJobCards([]);
-        }
-      })
-      .catch((error) => console.error("error fetching jobcards!", error));
+  const fetchJobCards = async (params = {}) => {
+    setLoadError("");
+    try {
+      const data = await getJson(
+        `/jobCards/search?${new URLSearchParams(params).toString()}`
+      );
+      setJobCards(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setJobCards([]);
+      setLoadError(`Job cards not loaded: ${error.message}`);
+    }
   };
 
   useEffect(() => {
@@ -69,10 +57,16 @@ function JobCard() {
   const handleSearch = () => {
     const params = {};
     if (searchNumPlate) params.numPlate = searchNumPlate;
-    if (createdAfter)
-      params.createdAfter = formatDateToISO(createdAfter, "00:00");
-    if (createdBefore)
-      params.createdBefore = formatDateToISO(createdBefore, "23:59");
+    try {
+      if (createdAfter)
+        params.createdAfter = formatDateToISO(createdAfter, "00:00");
+      if (createdBefore)
+        params.createdBefore = formatDateToISO(createdBefore, "23:59");
+    } catch (error) {
+      setJobCards([]);
+      setLoadError(error.message);
+      return;
+    }
     fetchJobCards(params);
   };
 
@@ -152,6 +146,13 @@ function JobCard() {
                 </tr>
               </thead>
               <tbody>
+                {loadError && (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: "center" }}>
+                      <LoadError message={loadError} onRetry={handleSearch} />
+                    </td>
+                  </tr>
+                )}
                 {jobCards.map((jobCard, index) => (
                   <tr
                     key={index}

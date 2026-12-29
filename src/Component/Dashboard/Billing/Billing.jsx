@@ -1,91 +1,77 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./Billing.css";
 import { Autocomplete, TextField } from "@mui/material";
-import { getJson, postJson } from "../../../posApi";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import BillCustomer from "./BillCustomer/BillCustomer";
+import Checkout from "./Checkout/Checkout";
+import CustomerFields from "../CustomerFields/CustomerFields";
+import LoadError from "../LoadError/LoadError";
+import { showConfirm, showDialog } from "../../../dialogs";
+import { formatMoney, getJson, postJson } from "../../../posApi";
+import { useCustomerPicker } from "../../../useCustomerPicker";
+import {
+  checkFinalized,
+  finalizeBill,
+  fromCents,
+  getBillCents,
+  getRowCents,
+  getStockPrice,
+  loadBill,
+  toCents,
+  toDueDateIso,
+  toSriLankaDay,
+} from "../../../billHelpers";
 
 // Visual only: the item table shows at least this many lines
 const MIN_ITEM_ROWS = 5;
+// Fewer lines when the services of a job card are shown below the items
+const MIN_ITEM_ROWS_WITH_SERVICES = 2;
 
-// Customer matches shown under the name field
-const MAX_CUSTOMER_MATCHES = 50;
+const SAVE_TIMEOUT_MS = 30000;
 
-// Keeps letters of every language, so Sinhala and Tamil names can be found
-const normalizeCustomerText = (value) =>
-  String(value ?? "")
-    .toLocaleLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
-    .trim();
+const saveJson = (path, body) =>
+  postJson(path, body, { timeoutMs: SAVE_TIMEOUT_MS });
 
-const getCustomerLabel = (customer) =>
-  [customer.name, customer.numPlate, customer.telephone]
-    .filter(Boolean)
-    .join(" - ");
-
-const getDigits = (value) => String(value ?? "").replace(/\D/g, "");
-
-// Utility for showing dialogs
-const showDialog = async (options) => {
-  if (window.electronAPI && window.electronAPI.showMessageBox) {
-    await window.electronAPI.showMessageBox(options);
-  } else {
-    window.alert(options.message || options.title || "");
-  }
-};
-
-// Utility for showing confirmation dialogs
-const showConfirm = async (options) => {
-  if (window.electronAPI && window.electronAPI.showMessageBox) {
-    const result = await window.electronAPI.showMessageBox({
-      type: options.type || "question",
-      buttons: options.buttons || ["Yes", "No"],
-      title: options.title || "Confirm",
-      message: options.message || "",
-      defaultId: 0,
-      cancelId: 1,
-    });
-    return result.response === 0;
-  } else {
-    return window.confirm(options.message || options.title || "Are you sure?");
-  }
-};
+const formatCents = (cents) => formatMoney(fromCents(cents));
 
 function Billing() {
   const navigate = useNavigate();
   const location = useLocation();
   const { jobCard, holdbill } = location.state || {};
-  // console.log("Job Card:", jobCard);
-  // console.log("Hold Bill:", holdbill);
   const [bill, setBill] = useState(holdbill);
   const [jobcard, setJobcard] = useState(jobCard);
-  const token = localStorage.getItem("access_token");
   const [inventory, setInventory] = useState([]);
+  const [inventoryError, setInventoryError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [discount, setDiscount] = useState(bill?.discount || 0);
-  const jobCardId = jobcard?.id || holdbill?.jobCard?.id;
-  const [billId, setBillId] = useState(bill?.id || null);
-  // console.log("Job Card ID:", jobCardId);
-
-  const [customerTelephone, setCustomerTelephone] = useState(
-    jobcard?.customerTelephone || bill?.customerTelephone || ""
+  // Read from state, not from the page link, so the next bill on this screen
+  // never belongs to the job card of the bill before it
+  const jobCardId = jobcard?.id || bill?.jobCard?.id || null;
+  const [saleType, setSaleType] = useState(holdbill?.saleType || "RETAIL");
+  // Only set when staff chose a due date; "" means the customer's credit period
+  const [dueDay, setDueDay] = useState(
+    holdbill?.dueDate ? toSriLankaDay(holdbill.dueDate) : ""
   );
-  const [customerNumPlate, setNumberPlate] = useState(
-    jobcard?.numPlate || bill?.customerNumPlate || ""
+  // The checkout window: null or { print }
+  const [checkout, setCheckout] = useState(null);
+  // A held bill knows its customer; a job card only has the phone number
+  const customerPicker = useCustomerPicker(
+    {
+      customer: holdbill?.customer,
+      name: jobcard?.customerName || bill?.customerName,
+      telephone: jobcard?.customerTelephone || bill?.customerTelephone,
+      numPlate: jobcard?.numPlate || bill?.customerNumPlate,
+    },
+    // The due date came from the customer before
+    () => setDueDay("")
   );
-  const [customerName, setCustomerName] = useState(
-    jobcard?.customerName || bill?.customerName || ""
-  );
-
-  // Saved customers for the name search, and the one this bill belongs to
-  const [customers, setCustomers] = useState([]);
-  const [linkedCustomer, setLinkedCustomer] = useState(holdbill?.customer || null);
-  const [customerListOpen, setCustomerListOpen] = useState(false);
+  const linkedCustomer = customerPicker.customer;
   const [saving, setSaving] = useState(false);
   // Locks at once; the disabled buttons only appear after the next redraw
   const savingRef = useRef(false);
+  // Set when the connection failed during finalize and the result is not known
+  const uncertainBillRef = useRef(null);
 
   const [products, setProducts] = useState(
     bill?.items?.map((item) => ({
@@ -94,7 +80,6 @@ function Billing() {
       barcode: item.inventory.product.barCode,
       name: item.inventory.product.name,
       price: Number(item.unitPrice),
-      inventorySellPrice: Number(item.inventory.sellPrice),
       discount: 0,
       quantity: item.quantity,
     })) || [
@@ -125,34 +110,20 @@ function Billing() {
       })) ||
       []
   );
-  console.log("Services:", services);
 
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/inventories/search?available=true`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data)) setInventory(data);
-        else setInventory([]);
-      })
-      .catch((err) => console.error("Inventory fetch error:", err));
-
-    // Billing must keep working without this list, so errors are only logged
-    getJson("/customers/search?isActive=true")
-      .then((data) => setCustomers(Array.isArray(data) ? data : []))
-      .catch((err) => console.error("Customer fetch error:", err));
+  const loadInventory = useCallback(() => {
+    setInventoryError("");
+    getJson("/inventories/search?available=true")
+      .then((data) => setInventory(Array.isArray(data) ? data : []))
+      .catch((err) => setInventoryError(`Items not loaded: ${err.message}`));
   }, []);
 
+  useEffect(() => {
+    loadInventory();
+  }, [loadInventory]);
+
   const resetForm = () => {
-    setCustomerName("");
-    setCustomerTelephone("");
-    setNumberPlate("");
-    setLinkedCustomer(null);
+    customerPicker.reset();
     setProducts([
       {
         barcode: "",
@@ -168,6 +139,11 @@ function Billing() {
     setJobcard(null);
     setBill(null);
     setDiscount(0);
+    setSaleType("RETAIL");
+    setDueDay("");
+    uncertainBillRef.current = null;
+    // Forget the held bill or job card this screen was opened with
+    navigate("/billing", { replace: true, state: null });
   };
 
   const options = useMemo(
@@ -221,94 +197,27 @@ function Billing() {
     return filter(options, { inputValue: trimmedSearchTerm });
   }, [filter, options, trimmedSearchTerm]);
 
-  // Same rule as the item search: every word must match within one field
-  const customerMatches = useMemo(() => {
-    const words = normalizeCustomerText(customerName).split(" ").filter(Boolean);
-    if (words.length === 0) return [];
-    return customers
-      .filter((customer) =>
-        [customer.name, customer.numPlate, customer.telephone]
-          .map(normalizeCustomerText)
-          .some((field) => words.every((word) => field.includes(word)))
-      )
-      .slice(0, MAX_CUSTOMER_MATCHES);
-  }, [customers, customerName]);
-
-  const handleSelectCustomer = (customer) => {
-    setLinkedCustomer(customer);
-    setCustomerName(customer.name);
-    setCustomerTelephone(customer.telephone);
-    setNumberPlate(customer.numPlate || "");
-    setCustomerListOpen(false);
-  };
-
-  const handleCustomerNameInput = (value) => {
-    setCustomerName(value);
-    setCustomerListOpen(Boolean(value.trim()));
-    if (linkedCustomer) {
-      // A different name means a different customer, so do not keep the old
-      // customer's phone and vehicle on this bill
-      if (customerTelephone === linkedCustomer.telephone) setCustomerTelephone("");
-      if (customerNumPlate === (linkedCustomer.numPlate || "")) setNumberPlate("");
-      setLinkedCustomer(null);
-    }
-  };
-
-  // Finds the customer for this bill by phone number, or creates a new one.
-  // Returns null for a walk-in bill. A problem here must never stop a sale.
-  const resolveCustomerId = async () => {
-    if (linkedCustomer) return linkedCustomer.id;
-
-    const telephone = customerTelephone.replace(/[\s-]/g, "");
-    const name = customerName.trim();
-    if (!name || telephone.length < 7 || telephone.length > 20) return null;
-
-    try {
-      const hasSameNumber = (customer) =>
-        getDigits(customer.telephone) === getDigits(telephone);
-      let found = customers.find(hasSameNumber);
-      if (!found) {
-        const matches = await getJson(
-          `/customers/search?search=${encodeURIComponent(telephone)}`
-        );
-        found = Array.isArray(matches) ? matches.find(hasSameNumber) : null;
-      }
-      // The server does not accept bills for inactive customers
-      if (found) return found.isActive ? found.id : null;
-
-      const numPlate = customerNumPlate.trim();
-      const created = await postJson("/customers/create", {
-        name,
-        telephone,
-        ...(numPlate && numPlate.length <= 20 && { numPlate }),
+  // Every bill belongs to a saved customer
+  const checkCustomer = async () => {
+    if (!linkedCustomer) {
+      await showDialog({
+        type: "error",
+        title: "Customer Missing",
+        message: customerPicker.problem,
       });
-      setCustomers((current) => [...current, created]);
-      return created.id;
-    } catch (error) {
-      console.error("Customer was not linked to the bill:", error);
-      return null;
+      return false;
     }
-  };
-
-  const checkCustomerDetails = async () => {
-    if (
-      customerName.trim() &&
-      (customerTelephone.trim() || customerNumPlate.trim())
-    ) {
-      return true;
-    }
-    await showDialog({
-      type: "error",
-      title: "Missing Fields",
+    // The server fills an empty vehicle with the one saved for the customer
+    if (customerPicker.numPlate.trim() || !linkedCustomer.numPlate) return true;
+    return showConfirm({
+      type: "warning",
+      title: "No Vehicle Number",
       message:
-        "Please enter the customer name, and a mobile number or vehicle number.",
+        "The Vehicle Number is empty. This bill will show the customer's saved " +
+        `vehicle, ${linkedCustomer.numPlate}. Continue?`,
+      buttons: ["Yes", "No"],
     });
-    return false;
   };
-
-  const getBillError = (data) =>
-    [data?.message].flat().filter(Boolean).join("\n") ||
-    "Failed to create/update bill";
 
   // Runs one save at a time, so a double click cannot make two bills
   const runOnce = async (action) => {
@@ -331,7 +240,7 @@ function Billing() {
       inventoryId: productToAdd.id,
       barcode: productToAdd.product.barCode,
       name: productToAdd.product.name,
-      price: Number(productToAdd.sellPrice),
+      price: getStockPrice(productToAdd, saleType),
       discount: 0,
       quantity: 1,
     };
@@ -363,41 +272,70 @@ function Billing() {
   };
 
   const handleUpdateProduct = (index, field, value) => {
-    const updated = [...products];
-    const product = updated[index];
-    console.log("Updating product:", product, "Field:", field, "Value:", value);
-    if (field === "discount") {
-      product.discount = Number(value) || 0;
-    } else if (field === "price") {
-      product.price = Number(value) || 0;
-    } else {
-      updated[index][field] = Number(value) || 0;
-    }
+    const updated = products.map((item) => ({ ...item }));
+    updated[index][field] = Number(value) || 0;
+    updated[index].error = undefined;
     setProducts(updated);
   };
 
-  const handleDelete = async (index) => {
+  // Puts the retail or wholesale price on every item. The new prices are sent
+  // when the bill is saved, after the sale type itself.
+  const changeSaleType = async (newType) => {
+    if (newType === saleType) return;
+    try {
+      const updated = [];
+      for (const row of products) {
+        if (!row.inventoryId) {
+          updated.push(row);
+          continue;
+        }
+        const isSameStock = (stock) => stock.id === row.inventoryId;
+        let stock = inventory.find(isSameStock);
+        if (!stock) {
+          // A held bill can hold the last piece, which is not in the list
+          const found = await getJson(
+            `/inventories/search?barCode=${encodeURIComponent(row.barcode)}`
+          );
+          stock = Array.isArray(found) ? found.find(isSameStock) : null;
+        }
+        if (!stock) throw new Error(`No price was found for ${row.name}.`);
+        updated.push({
+          ...row,
+          price: getStockPrice(stock, newType),
+          error: undefined,
+        });
+      }
+      setProducts(updated);
+      setSaleType(newType);
+    } catch (error) {
+      await showDialog({
+        type: "error",
+        title: "Bill Type Not Changed",
+        message: error.message,
+      });
+    }
+  };
+
+  const handleSaleTypeChange = (newType) =>
+    runOnce(() => changeSaleType(newType));
+
+  const deleteItem = async (index) => {
     const item = products[index];
 
     // If item has an ID, it exists in DB and should be deleted
     if (item.itemId) {
       try {
-        await fetch(`${API_BASE_URL}/items/delete`, {
-          method: "POST", // or "DELETE" based on your API
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ id: item.itemId }),
-        });
+        await saveJson("/items/delete", { id: item.itemId });
       } catch (error) {
-        console.error("Error deleting item from DB:", error);
-        await showDialog({
-          type: "error",
-          title: "Delete Failed",
-          message: "Failed to delete item from bill.",
-        });
-        return; // exit early if delete fails
+        // Already deleted when an earlier reply was lost
+        if (error.message !== "Item not found") {
+          await showDialog({
+            type: "error",
+            title: "Delete Failed",
+            message: `Failed to delete item from bill.\n${error.message}`,
+          });
+          return; // exit early if delete fails
+        }
       }
     }
 
@@ -407,6 +345,8 @@ function Billing() {
     setProducts(updated);
   };
 
+  const handleDelete = (index) => runOnce(() => deleteItem(index));
+
   const handleServiceChange = (index, field, value) => {
     const updated = [...services];
     updated[index][field] =
@@ -414,103 +354,86 @@ function Billing() {
     setServices(updated);
   };
 
-  const handleDeleteService = (index) => {
-    const updated = [...services];
-    updated.splice(index, 1);
-    setServices(updated);
-  };
-
-  const totalItemPrice = products.reduce(
-    (sum, i) => sum + (i.price || 0) * (i.quantity || 0),
+  // Added up in cents, the same way the server does it
+  const totalItemCents = products.reduce(
+    (sum, i) => sum + getRowCents({ ...i, discount: 0 }),
     0
   );
-  const itemDiscount = products.reduce(
-    (sum, i) => sum + (i.discount || 0) * (i.quantity || 0),
-    0
-  );
-  const finalItemPrice = totalItemPrice - itemDiscount;
+  const finalItemCents = products.reduce((sum, i) => sum + getRowCents(i), 0);
+  const itemDiscountCents = totalItemCents - finalItemCents;
+  const minItemRows =
+    services.length > 0 ? MIN_ITEM_ROWS_WITH_SERVICES : MIN_ITEM_ROWS;
+  const totalServiceCents = services.reduce((sum, s) => sum + toCents(s.price), 0);
+  const totalBillCents = finalItemCents + totalServiceCents;
+  const finalBillCents = totalBillCents - toCents(discount);
 
-  const totalServicePrice = services.reduce(
-    (sum, s) => sum + (s.price || 0),
-    0
-  );
-  const totalServiceDiscount = services.reduce(
-    (sum, s) => sum + (s.discount || 0),
-    0
-  );
-  const finalServicePrice = totalServicePrice - totalServiceDiscount;
+  // Saves the bill, its items and its services, then reads the bill back.
+  // Throws when anything was not saved, so an incomplete bill is never paid.
+  const saveDraft = async () => {
+    // 1. The bill first, so the server knows the sale type before the items
+    const savedBill = await saveJson("/bills/upsert", {
+      id: bill?.id || undefined,
+      customerName: customerPicker.name,
+      customerTelephone: customerPicker.telephone,
+      customerNumPlate: customerPicker.numPlate.trim(),
+      customerId: linkedCustomer.id,
+      saleType,
+      dueDate: dueDay ? toDueDateIso(dueDay) : null,
+      jobCardId,
+      branchId: 1,
+      discount: fromCents(toCents(discount)),
+    });
+    const billId = Number(savedBill.id);
+    // Remembered at once, so another try updates this bill
+    setBill((current) => ({ ...current, id: billId }));
 
-  const totalBill = finalItemPrice + finalServicePrice;
-  const finalBill = totalBill - parseFloat(discount || 0);
-
-  const saveBill = async () => {
-    if (!(await checkCustomerDetails())) return;
-
-    try {
-      const jobCardId = jobcard?.id || holdbill?.jobCard?.id || null;
-      console.log("Job Card ID:", jobCardId);
-
-      const customerId = await resolveCustomerId();
-
-      // 1. Create/Update bill
-      const billRes = await fetch(`${API_BASE_URL}/bills/upsert`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          id: bill?.id || undefined,
-          customerName,
-          customerTelephone,
-          customerNumPlate,
-          customerId,
-          // Wholesale prices come with the billing phase; until then every
-          // bill here uses the retail price
-          saleType: "RETAIL",
-          jobCardId: jobCardId || null,
-          branchId: 1,
-          discount: parseFloat(discount) || 0,
-        }),
+    // 2. Items. The price on screen is always sent.
+    const rows = products.map((row) => ({ ...row, error: undefined }));
+    if (bill?.id && rows.some((row) => row.inventoryId && !row.itemId)) {
+      // An earlier try may have saved an item without us getting the reply
+      const known = new Set(rows.map((row) => row.itemId));
+      const { items } = await loadBill(billId);
+      rows.forEach((row) => {
+        if (!row.inventoryId || row.itemId) return;
+        const match = items.find(
+          (item) => !known.has(item.id) && item.inventory.id === row.inventoryId
+        );
+        if (match) {
+          row.itemId = match.id;
+          known.add(match.id);
+        }
       });
+    }
 
-      const billData = await billRes.json();
-      if (!billRes.ok) throw new Error(getBillError(billData));
-      const billId = parseInt(billData.id);
-      setBillId(billId); // Update state with new bill ID
-      // 2. Upsert items
-      for (const product of products) {
-        await fetch(`${API_BASE_URL}/items/upsert`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            id: product.itemId || undefined,
-            billId,
-            inventoryId: product.inventoryId,
-            quantity: product.quantity,
-            unitPrice: product.price - product.discount,
-          }),
+    const failures = [];
+    for (const row of rows) {
+      if (!row.inventoryId) continue; // the empty first line
+      try {
+        const item = await saveJson("/items/upsert", {
+          id: row.itemId || undefined,
+          billId,
+          inventoryId: row.inventoryId,
+          quantity: row.quantity,
+          unitPrice: fromCents(toCents(row.price) - toCents(row.discount)),
         });
+        row.itemId = item.id;
+      } catch (error) {
+        row.error = error.message;
+        failures.push(`${row.name}: ${error.message}`);
+        if (error.status === 0) break; // no connection, the rest fails too
       }
+    }
+    setProducts(rows);
 
-      // 3. Upsert each service/job
+    // 3. Services of the job card
+    const jobs = jobcard?.jobs || bill?.jobCard?.jobs || [];
+    if (failures.length === 0) {
       for (const service of services) {
-        const job =
-          jobcard?.jobs?.find((j) => j.id === service.id) ||
-          bill?.jobCard?.jobs?.find((j) => j.id === service.id);
+        const job = jobs.find((j) => j.id === service.id);
         if (!job) continue;
-
-        await fetch(`${API_BASE_URL}/jobs/upsert`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            jobCardId: jobCardId,
+        try {
+          await saveJson("/jobs/upsert", {
+            jobCardId,
             id: job.id,
             title: job.title,
             employeeId: job.employee.id,
@@ -518,145 +441,148 @@ function Billing() {
             expectedEndTime: job.expectedEndTime,
             endTime: job.endTime,
             charge: service.price, // updated price
-          }),
-        });
+          });
+        } catch (error) {
+          failures.push(`${service.name}: ${error.message}`);
+        }
       }
+    }
+    if (failures.length > 0) {
+      throw new Error(
+        `The bill is not complete. These could not be saved:\n${failures.join("\n")}`
+      );
+    }
 
-      // 4. Finalize the bill
-      const finalizeRes = await fetch(`${API_BASE_URL}/bills/finalize`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+    // 4. The saved bill must be the bill on the screen
+    const saved = await loadBill(billId);
+    const savedCents = getBillCents(saved);
+    if (savedCents !== finalBillCents) {
+      throw new Error(
+        `The saved bill is ${formatCents(savedCents)}, but the screen shows ` +
+          `${formatCents(finalBillCents)}. Hold the bill, open it again from ` +
+          "Hold Bills and check the items."
+      );
+    }
+    return saved;
+  };
+
+  // The sale is complete from here on; nothing below may ask to finalize again
+  const finishSale = async (finalBill, { print, change = 0 }) => {
+    const lines = ["Bill saved successfully!"];
+    if (finalBill.customer) {
+      lines.push(`Total: ${formatMoney(finalBill.totalAmount)}`);
+      if (finalBill.creditAppliedAmount > 0) {
+        lines.push(`Savings used: ${formatMoney(finalBill.creditAppliedAmount)}`);
+      }
+      if (finalBill.overpaymentCreditAdded > 0) {
+        lines.push(
+          `Added to savings: ${formatMoney(finalBill.overpaymentCreditAdded)}`
+        );
+      }
+      lines.push(
+        `Paid${finalBill.creditAppliedAmount > 0 ? " (with savings)" : ""}: ` +
+          formatMoney(finalBill.paidAmount)
+      );
+      if (finalBill.remainingAmount > 0) {
+        lines.push(`Remaining: ${formatMoney(finalBill.remainingAmount)}`);
+        if (finalBill.dueDate) {
+          lines.push(`Due date: ${toSriLankaDay(finalBill.dueDate)}`);
+        }
+      }
+    }
+    if (change > 0) lines.push(`Change to give: ${formatMoney(change)}`);
+
+    let type = "info";
+    if (jobCardId) {
+      try {
+        await saveJson("/jobcards/complete", { id: jobCardId });
+      } catch (error) {
+        type = "warning";
+        lines.push(
+          "",
+          `The sale is complete, but job card ${jobCardId} could not be marked ` +
+            `as completed: ${error.message}`
+        );
+      }
+    }
+
+    setCheckout(null);
+    await showDialog({ type, message: lines.join("\n") });
+    resetForm();
+    if (print) {
+      navigate("/history/show", {
+        state: {
+          billid: finalBill.id,
+          autoprint: true, // Set to true to trigger auto-print
+          savingsUsed: finalBill.creditAppliedAmount || 0,
+          savingsAdded: finalBill.overpaymentCreditAdded || 0,
         },
-        body: JSON.stringify({ id: billId }),
       });
+    } else {
+      loadInventory();
+    }
+  };
 
-      if (!finalizeRes.ok) throw new Error("Failed to finalize bill");
+  // Looks up the result of a finalize that lost its connection.
+  // Returns true when the bill turned out to be completed.
+  const settleUncertainBill = async ({ print, change }) => {
+    const completed = await checkFinalized(uncertainBillRef.current);
+    uncertainBillRef.current = null;
+    if (!completed) return false;
+    await finishSale(completed, { print, change });
+    return true;
+  };
 
-      // 5. Complete jobcard
+  // Sends finalize and remembers the bill when the result is not known
+  const sendFinalize = async (body) => {
+    try {
+      return await finalizeBill(body);
+    } catch (error) {
+      if (error.unknown) uncertainBillRef.current = body.id;
+      throw error;
+    }
+  };
 
-      if (jobCardId) {
-        await fetch(`${API_BASE_URL}/jobcards/complete`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ id: jobCardId }),
-        });
+  const showSaveError = (error) =>
+    showDialog({
+      type: "error",
+      title: "Error",
+      message: error.message || "Error saving bill. Please try again.",
+    });
+
+  const saveBill = async (print) => {
+    try {
+      if (uncertainBillRef.current && (await settleUncertainBill({ print }))) return;
+      if (!(await checkCustomer())) return;
+      if (finalBillCents < 0) {
+        throw new Error("The discount is more than the bill total.");
       }
-
-      await showDialog({
-        type: "info",
-        message: "Bill saved successfully!",
-      });
-      resetForm();
-
-      return billId; // Return the new bill ID for further use
+      setCheckout({ print });
     } catch (error) {
       console.error("Save error:", error);
-      await showDialog({
-        type: "error",
-        title: "Error",
-        message: error.message || "Error saving bill. Please try again.",
-      });
+      await showSaveError(error);
     }
   };
 
   const holdBill = async () => {
-    if (!(await checkCustomerDetails())) return;
-
     try {
-      const customerId = await resolveCustomerId();
-
-      // 1. Create/Update bill
-      const billRes = await fetch(`${API_BASE_URL}/bills/upsert`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          id: bill?.id || undefined,
-          customerName,
-          customerTelephone,
-          customerNumPlate,
-          customerId,
-          // Wholesale prices come with the billing phase; until then every
-          // bill here uses the retail price
-          saleType: "RETAIL",
-          jobCardId: jobcard?.id || bill?.jobCard?.id || null,
-          branchId: 1,
-          discount: discount || "0.00",
-        }),
-      });
-
-      const billData = await billRes.json();
-      if (!billRes.ok) throw new Error(getBillError(billData));
-      const billId = parseInt(billData.id);
-
-      // 2. Upsert items
-      for (const product of products) {
-        await fetch(`${API_BASE_URL}/items/upsert`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            id: product.itemId || undefined,
-            billId,
-            inventoryId: product.inventoryId,
-            quantity: product.quantity,
-            unitPrice: product.price - product.discount,
-          }),
-        });
-      }
-
-      // 3. Upsert each job (without finalizing)
-      for (const service of services) {
-        const job =
-          jobcard?.jobs?.find((j) => j.id === service.id) ||
-          bill?.jobCard?.jobs?.find((j) => j.id === service.id);
-        if (!job) continue;
-
-        await fetch(`${API_BASE_URL}/jobs/upsert`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            jobCardId: jobCardId,
-            id: job.id,
-            title: job.title,
-            employeeId: job.employee.id,
-            startTime: job.startTime,
-            expectedEndTime: job.expectedEndTime,
-            endTime: job.endTime,
-            charge: service.price,
-            // Updated charge
-          }),
-        });
-      }
-
+      if (uncertainBillRef.current && (await settleUncertainBill({}))) return;
+      if (!(await checkCustomer())) return;
+      await saveDraft();
       await showDialog({
         type: "info",
         message: "Bill held successfully!",
       });
       resetForm();
+      loadInventory();
     } catch (error) {
       console.error("Hold error:", error);
-      await showDialog({
-        type: "error",
-        title: "Error",
-        message: error.message || "Error holding bill. Please try again.",
-      });
+      await showSaveError(error);
     }
   };
 
-  const handleSave = () => runOnce(saveBill);
+  const handleSave = () => runOnce(() => saveBill(false));
+  const handlePrintAndSave = () => runOnce(() => saveBill(true));
   const handleHold = () => runOnce(holdBill);
 
   const handleCancel = async () => {
@@ -671,99 +597,59 @@ function Billing() {
     }
   };
 
-  const handlePrintAndSave = async () => {
-    const billId = await handleSave();
-    // Not saved: stay here so the bill is not lost
-    if (!billId) return;
-    console.log("Bill ID for printing:", billId);
-    navigate("/history/show", {
-      state: {
-        billid: billId,
-        autoprint: true, // Set to true to trigger auto-print
-      },
-    });
-  };
-
   return (
     <div className="billing">
-      <div className="billing-layout">
+      {/* Nothing on the bill can change while it is being saved */}
+      <div className="billing-layout" {...(saving && { inert: "" })}>
       <div className="billing-main">
         {/* Customer Info */}
         <section className="billing-panel billing-customer" aria-label="Customer details">
-          <div className="billing-field billing-customer-search">
-            <label className="billing-label" htmlFor="billing-customer-name">
-              Customer Name:
-              {linkedCustomer && (
-                <span className="billing-linked"> Saved customer</span>
-              )}
-            </label>
-            <Autocomplete
-              id="billing-customer-name"
-              disablePortal
-              freeSolo
-              disableClearable
-              clearOnBlur={false}
-              options={customerMatches}
-              filterOptions={(matchingOptions) => matchingOptions}
-              getOptionLabel={(option) =>
-                typeof option === "string" ? option : getCustomerLabel(option)
-              }
-              getOptionKey={(option) => option.id}
-              value={null}
-              inputValue={customerName}
-              open={customerListOpen && customerMatches.length > 0}
-              onClose={() => setCustomerListOpen(false)}
-              onInputChange={(event, value, reason) => {
-                if (reason === "input") handleCustomerNameInput(value);
-              }}
-              onChange={(event, newValue) => {
-                // Enter on typed text gives plain text; keep it as a new name
-                if (newValue && typeof newValue !== "string") {
-                  handleSelectCustomer(newValue);
-                }
-              }}
-              renderInput={(params) => (
-                <div ref={params.InputProps.ref}>
-                  <input
-                    {...params.inputProps}
-                    type="text"
-                    className="billing-input"
-                    placeholder="Enter Customer Name"
-                  />
-                </div>
-              )}
+          <CustomerFields
+            picker={customerPicker}
+            idPrefix="billing"
+            fieldClassName="billing-field"
+            labelClassName="billing-label"
+            inputClassName="billing-input"
+            lockedNote={
+              jobCardId
+                ? `These details come from job card ${jobCardId}. ` +
+                  "To change them, edit the job card."
+                : ""
+            }
+          />
+          {linkedCustomer && (
+            <BillCustomer
+              customer={linkedCustomer}
+              onChange={jobCardId ? undefined : customerPicker.clear}
             />
-          </div>
-          <div className="billing-field">
-            <label className="billing-label" htmlFor="billing-vehicle-number"> Vehicle Number :</label>
-            <input
-              id="billing-vehicle-number"
-              type="text"
-              className="billing-input"
-              placeholder="Enter Number Plate"
-              value={customerNumPlate}
-              onChange={(e) => setNumberPlate(e.target.value.toUpperCase())}
-            />
-          </div>
-          <div className="billing-field">
-            <label className="billing-label" htmlFor="billing-mobile-number">Mobile Number:</label>
-            <input
-              id="billing-mobile-number"
-              type="text"
-              className="billing-input"
-              placeholder="Enter Mobile Number"
-              value={customerTelephone}
-              onChange={(e) => {
-                // The phone number identifies the customer
-                setCustomerTelephone(e.target.value);
-                setLinkedCustomer(null);
-              }}
-            />
-          </div>
+          )}
         </section>
 
         {/* Product Section */}
         <section className="billing-panel" aria-label="Items">
+          <fieldset className="billing-type">
+            <legend className="billing-label">Bill Type:</legend>
+            {[
+              ["RETAIL", "Retail"],
+              ["WHOLESALE", "Wholesale"],
+            ].map(([value, label]) => (
+              <label key={value} className="billing-type-option">
+                <input
+                  type="radio"
+                  name="billing-sale-type"
+                  value={value}
+                  checked={saleType === value}
+                  onChange={() => handleSaleTypeChange(value)}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          {inventoryError && (
+            <p style={{ marginBottom: "10px" }}>
+              <LoadError message={inventoryError} onRetry={loadInventory} />
+            </p>
+          )}
           <div className="billing-search">
             <Autocomplete
               disablePortal
@@ -772,8 +658,9 @@ function Billing() {
               filterOptions={(matchingOptions) => matchingOptions}
               getOptionLabel={(item) => {
                 if (!item?.product) return "";
-                const { product, sellPrice } = item;
-                return `${product.barCode} - ${product.name} - Rs.${sellPrice} - ${product.brand}`;
+                const { product } = item;
+                const price = getStockPrice(item, saleType).toFixed(2);
+                return `${product.barCode} - ${product.name} - Rs.${price} - ${product.brand}`;
               }}
               // MUI keys rows by label by default. Stock records of one product
               // at one price share a label, and duplicate keys left stale rows.
@@ -826,7 +713,9 @@ function Billing() {
               <tr>
                 <th scope="col">Barcode</th>
                 <th scope="col">Name</th>
-                <th scope="col" className="is-num">Unit Price</th>
+                <th scope="col" className="is-num">
+                  {saleType === "WHOLESALE" ? "Wholesale Price" : "Unit Price"}
+                </th>
                 <th scope="col" className="is-num">Discount</th>
                 <th scope="col" className="is-num">Quantity</th>
                 <th scope="col" className="is-num">Total</th>
@@ -840,7 +729,12 @@ function Billing() {
                   className={item.barcode === "" ? "is-placeholder" : undefined}
                 >
                   <td className="is-code">{item.barcode}</td>
-                  <td className="is-name">{item.name}</td>
+                  <td className="is-name">
+                    {item.name}
+                    {item.error && (
+                      <span className="billing-row-error">{item.error}</span>
+                    )}
+                  </td>
                   <td className="is-num">
                     <span className="billing-money">
                     <span className="billing-money-prefix">Rs.</span>
@@ -882,10 +776,7 @@ function Billing() {
                   </td>
                   <td className="is-num is-total">
                     Rs.
-                    {(
-                      (item.price || 0) * (item.quantity || 0) -
-                      (item.discount || 0) * (item.quantity || 0)
-                    ).toFixed(2)}
+                    {fromCents(getRowCents(item)).toFixed(2)}
                   </td>
                   <td className="is-action">
                     <button
@@ -901,7 +792,7 @@ function Billing() {
               ))}
               {/* Faint ruled lines so the table keeps a steady height */}
               {Array.from(
-                { length: Math.max(0, MIN_ITEM_ROWS - products.length) },
+                { length: Math.max(0, minItemRows - products.length) },
                 (_, i) => (
                   <tr key={`filler-${i}`} className="is-filler" aria-hidden="true">
                     <td colSpan={7} />
@@ -913,10 +804,10 @@ function Billing() {
           </div>
 
           <div className="billing-subtotals">
-            <div>Total Item Price: <span className="num">Rs.{totalItemPrice.toFixed(2)}</span></div>
-            <div>Discount: <span className="num">Rs.{itemDiscount.toFixed(2)}</span></div>
+            <div>Total Item Price: <span className="num">Rs.{fromCents(totalItemCents).toFixed(2)}</span></div>
+            <div>Discount: <span className="num">Rs.{fromCents(itemDiscountCents).toFixed(2)}</span></div>
             <div>
-              <strong>Final Item Price: <span className="num">Rs.{finalItemPrice.toFixed(2)}</span></strong>
+              <strong>Final Item Price: <span className="num">Rs.{fromCents(finalItemCents).toFixed(2)}</span></strong>
             </div>
           </div>
         </section>
@@ -960,11 +851,11 @@ function Billing() {
             </div>
 
             <div className="billing-subtotals">
-              <div>Total Service Price: <span className="num">Rs.{totalServicePrice.toFixed(2)}</span></div>
-              <div>Discount: <span className="num">Rs.{totalServiceDiscount.toFixed(2)}</span></div>
+              <div>Total Service Price: <span className="num">Rs.{fromCents(totalServiceCents).toFixed(2)}</span></div>
+              <div>Discount: <span className="num">Rs.0.00</span></div>
               <div>
                 <strong>
-                  Final Service Price: <span className="num">Rs.{finalServicePrice.toFixed(2)}</span>
+                  Final Service Price: <span className="num">Rs.{fromCents(totalServiceCents).toFixed(2)}</span>
                 </strong>
               </div>
             </div>
@@ -977,7 +868,7 @@ function Billing() {
         <div className="billing-panel billing-totals">
           <div className="billing-totals-row">
             <span>Total Bill:</span>
-            <span className="num">Rs.{totalBill.toFixed(2)}</span>
+            <span className="num">Rs.{fromCents(totalBillCents).toFixed(2)}</span>
           </div>
           <div className="billing-totals-row">
             <label htmlFor="billing-bill-discount">Discount:</label>
@@ -994,7 +885,7 @@ function Billing() {
           </div>
           <div className="billing-final">
             <span className="billing-final-label">Final Bill:</span>
-            <strong className="billing-final-value">Rs.{finalBill.toFixed(2)}</strong>
+            <strong className="billing-final-value">Rs.{fromCents(finalBillCents).toFixed(2)}</strong>
           </div>
         </div>
 
@@ -1043,6 +934,26 @@ function Billing() {
         </div>
       </aside>
       </div>
+
+      {checkout && (
+        <Checkout
+          customerId={linkedCustomer.id}
+          customerName={linkedCustomer.name}
+          billCents={finalBillCents}
+          dueDay={dueDay}
+          onDueDayChange={setDueDay}
+          onSaveBill={saveDraft}
+          onFinalize={sendFinalize}
+          onCheckAgain={(change) =>
+            settleUncertainBill({ print: checkout.print, change })
+          }
+          onDone={(result, change) =>
+            finishSale(result, { print: checkout.print, change })
+          }
+          print={checkout.print}
+          onClose={() => setCheckout(null)}
+        />
+      )}
     </div>
   );
 }

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import "./Account.css";
 import { useNavigate } from "react-router-dom";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+import { getJson, postJson } from "../../../posApi";
+import { useEmployees } from "../../../useEmployees";
+import LoadError from "../LoadError/LoadError";
 
 // Utility for showing dialogs
 const showDialog = async (options) => {
@@ -24,87 +25,67 @@ const showPrompt = async (options) => {
 
 function Account() {
   const navigation = useNavigate();
-  const [employees, setEmployees] = useState([]);
+  const { employees, employeesError, loadEmployees } = useEmployees();
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
-  const token = localStorage.getItem("access_token");
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/employees/findAll`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((response) => response.json())
-      .then((data) => setEmployees(Array.isArray(data) ? data : []))
-      .catch((error) => console.error("Error fetching employees!", error));
-  }, []);
+    if (!selectedEmployeeId) return undefined;
 
-  useEffect(() => {
-    if (!selectedEmployeeId) return;
-
-    fetch(`${API_BASE_URL}/employees/search?id=${selectedEmployeeId}`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+    const controller = new AbortController();
+    setLoadError("");
+    getJson(`/employees/search?id=${selectedEmployeeId}`, {
+      signal: controller.signal,
     })
-      .then((res) => res.json())
       .then((data) => {
-        setSelectedEmployee(data[0]);
+        const found = Array.isArray(data) ? data[0] : null;
+        setSelectedEmployee(found ?? null);
         setIsEditing(false);
+        if (!found) setLoadError("This employee was not found.");
       })
       .catch((err) => {
-        console.error("Error fetching employee data!", err);
+        if (controller.signal.aborted) return;
+        // Do not leave the previous employee's details on the screen
         setSelectedEmployee(null);
+        setIsEditing(false);
+        setLoadError(`Employee details not loaded: ${err.message}`);
       });
-  }, [selectedEmployeeId]);
+    return () => controller.abort();
+  }, [selectedEmployeeId, reloadKey]);
 
-  const handleSave = () => {
+  // The server gives no reason when the username is already used
+  const explainSaveError = async (error, { id, username }) => {
+    if (error.status !== 500) return error.message;
+    const matches = await getJson(
+      `/employees/search?username=${encodeURIComponent(username)}`
+    ).catch(() => []);
+    const usedByOther =
+      Array.isArray(matches) && matches.some((found) => found.id !== id);
+    return usedByOther ? "Username already exists" : error.message;
+  };
+
+  const handleSave = async () => {
     if (!selectedEmployee) return;
 
     const { password, ...employeeData } = selectedEmployee;
 
-    fetch(`${API_BASE_URL}/employees/update`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(employeeData),
-    })
-      .then(async (res) => {
-        if (res.ok) {
-          await showDialog({
-            type: 'info',
-            message: 'Employee details updated successfully.'
-          });
-          setIsEditing(false);
-        } else {
-          await showDialog({
-            type: 'error',
-            title: 'Update Failed',
-            message: 'Failed to update employee.'
-          });
-        }
-      })
-      .catch(async (err) => {
-        console.error("Error saving employee!", err);
-        let msg = err.response?.data?.message;
-        if (Array.isArray(msg)) {
-          msg = msg.join("\n");
-        }
-        await showDialog({
-          type: 'error',
-          title: 'Error',
-          message: msg || 'Error saving employee. Please try again.'
-
-        });
-      })
+    try {
+      await postJson("/employees/update", employeeData);
+      await showDialog({
+        type: 'info',
+        message: 'Employee details updated successfully.'
+      });
+      setIsEditing(false);
+    } catch (err) {
+      await showDialog({
+        type: 'error',
+        title: 'Update Failed',
+        message: await explainSaveError(err, employeeData)
+      });
+    }
   };
 
   const handleChangePassword = async () => {
@@ -124,34 +105,22 @@ function Account() {
       return;
     }
 
-    fetch(`${API_BASE_URL}/employees/changePassword`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
+    try {
+      await postJson("/employees/changePassword", {
         id: selectedEmployee.id,
         newPassword,
-      }),
-    })
-      .then(async (res) => {
-        if (res.ok) {
-          await showDialog({
-            type: 'info',
-            message: 'Password changed successfully.'
-          });
-        } else {
-          await showDialog({
-            type: 'error',
-            title: 'Password Change Failed',
-            message: 'Failed to change password.'
-          });
-        }
-      })
-      .catch((err) => {
-        console.error("Error changing password!", err);
       });
+      await showDialog({
+        type: 'info',
+        message: 'Password changed successfully.'
+      });
+    } catch (err) {
+      await showDialog({
+        type: 'error',
+        title: 'Password Change Failed',
+        message: err.message
+      });
+    }
   };
 
   const handleChange = (field, value) => {
@@ -177,6 +146,15 @@ function Account() {
           ))}
         </select>
       </div>
+      {employeesError && (
+        <LoadError message={employeesError} onRetry={loadEmployees} />
+      )}
+      {loadError && (
+        <LoadError
+          message={loadError}
+          onRetry={() => setReloadKey((key) => key + 1)}
+        />
+      )}
 
       
         <div className="form">
