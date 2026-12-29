@@ -4,6 +4,7 @@ import { formatMoney, getJson } from "../../../../posApi";
 
 // Debt, available credit and savings of the customer on the bill.
 // A problem here is only shown; it must not stop the bill.
+// Without onChange the customer of this bill cannot be changed.
 function BillCustomer({ customer, onChange }) {
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState("");
@@ -51,15 +52,17 @@ function BillCustomer({ customer, onChange }) {
           </div>
         </dl>
       )}
-      <div className="billing-account-actions">
-        <button
-          type="button"
-          className="billing-btn billing-btn--secondary billing-btn--sm"
-          onClick={onChange}
-        >
-          Change
-        </button>
-      </div>
+      {onChange && (
+        <div className="billing-account-actions">
+          <button
+            type="button"
+            className="billing-btn billing-btn--secondary billing-btn--sm"
+            onClick={onChange}
+          >
+            Change
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -11,18 +11,24 @@ const getCustomerLabel = (customer) => `${customer.name} - ${customer.telephone}
 
 // Customer name, mobile number and vehicle number of an appointment, a job card
 // or a bill. The phone comes from the saved customer and cannot be typed here.
-// picker: the result of useCustomerPicker
+// picker: the result of useCustomerPicker.
+// lockedNote: why nothing can be changed here; empty when it can be changed
 function CustomerFields({
   picker,
   idPrefix,
   fieldClassName,
   labelClassName,
   inputClassName = "",
+  lockedNote = "",
 }) {
   const { customer, name, telephone, numPlate, nameRef } = picker;
   const [listOpen, setListOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const numPlateRef = useRef(null);
+  const locked = Boolean(lockedNote);
+  const vehicleLocked = locked || !customer;
+  // A job card from before can have a customer who still must be saved
+  const canAdd = !locked || (!customer && Boolean(picker.notice));
   const focusVehicleRef = useRef(false);
 
   // The vehicle field can only take the focus after it is unlocked
@@ -57,6 +63,7 @@ function CustomerFields({
             disablePortal
             freeSolo
             autoHighlight
+            readOnly={locked}
             disableClearable
             clearOnBlur={false}
             options={picker.matches}
@@ -90,21 +97,23 @@ function CustomerFields({
                     nameRef.current = node;
                   }}
                   type="text"
-                  className={inputClassName}
+                  className={`${inputClassName} ${locked ? "customer-fields-locked" : ""}`}
                   placeholder="Search by name or phone"
                 />
               </div>
             )}
           />
-          <button
-            type="button"
-            className="customer-fields-add"
-            aria-label="Add Customer"
-            title="Add Customer"
-            onClick={() => setAdding(true)}
-          >
-            <PersonAddIcon fontSize="small" />
-          </button>
+          {canAdd && (
+            <button
+              type="button"
+              className="customer-fields-add"
+              aria-label="Add Customer"
+              title="Add Customer"
+              onClick={() => setAdding(true)}
+            >
+              <PersonAddIcon fontSize="small" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -130,11 +139,11 @@ function CustomerFields({
           id={`${idPrefix}-vehicle-number`}
           ref={numPlateRef}
           type="text"
-          className={`${inputClassName} ${customer ? "" : "customer-fields-locked"}`}
+          className={`${inputClassName} ${vehicleLocked ? "customer-fields-locked" : ""}`}
           placeholder={customer ? "Enter Number Plate" : "Choose a customer first"}
           value={numPlate}
           onChange={(e) => picker.setNumPlate(e.target.value.toUpperCase())}
-          readOnly={!customer}
+          readOnly={vehicleLocked}
         />
       </div>
 
@@ -148,18 +157,22 @@ function CustomerFields({
         </p>
       )}
 
+      {locked && <p className="customer-fields-note">{lockedNote}</p>}
+
       {adding && (
         <CustomerForm
           customer={null}
           newValues={getNewCustomerValues()}
+          phoneLocked={locked}
           onClose={() => {
             setAdding(false);
             // "Already exists" means another computer added this customer
             picker.load();
           }}
           onSaved={(created) => {
-            focusVehicleRef.current = true;
+            focusVehicleRef.current = !locked;
             picker.addCreated(created);
+            if (locked) picker.setNumPlate(numPlate);
             setAdding(false);
           }}
         />

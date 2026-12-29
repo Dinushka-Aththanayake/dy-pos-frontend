@@ -1,7 +1,30 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { showDialog } from "../../../../dialogs";
 import { getJson } from "../../../../posApi";
 import LoadError from "../../LoadError/LoadError";
+
+// Billing locks the customer and vehicle of a job card, so they must be the ones
+// on the job card now. It can be edited after the bill was held.
+const readJobCardDetails = async (bill) => {
+  const created = encodeURIComponent(bill.jobCard.created);
+  const found = await getJson(
+    `/jobCards/search?createdAfter=${created}&createdBefore=${created}`
+  );
+  const jobCard = found.find((item) => item.id === bill.jobCard.id);
+  if (!jobCard) throw new Error(`Job card ${bill.jobCard.id} was not found.`);
+
+  const samePhone = jobCard.customerTelephone === bill.customerTelephone;
+  return {
+    ...bill,
+    customerName: jobCard.customerName,
+    customerTelephone: jobCard.customerTelephone,
+    customerNumPlate: jobCard.numPlate,
+    // Another phone is another customer, with another credit period
+    customer: samePhone ? bill.customer : null,
+    dueDate: samePhone ? bill.dueDate : null,
+  };
+};
 
 function HoldBills() {
   const [bills, setBills] = useState([]);
@@ -21,6 +44,19 @@ function HoldBills() {
   useEffect(() => {
     fetchHeldBills();
   }, []);
+
+  const openBill = async (bill) => {
+    try {
+      const holdbill = bill.jobCard ? await readJobCardDetails(bill) : bill;
+      navigate("/billing", { state: { holdbill } });
+    } catch (error) {
+      await showDialog({
+        type: "error",
+        title: "Bill Not Opened",
+        message: `The bill was not opened. ${error.message}`,
+      });
+    }
+  };
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -94,7 +130,7 @@ function HoldBills() {
                       borderRadius: "5px",
                       cursor: "pointer",
                     }}
-                    onClick={() => navigate("/billing", { state: {holdbill: bill} })}
+                    onClick={() => openBill(bill)}
                   >
                     Unhold
                   </button>

@@ -41,7 +41,7 @@ function Appointment() {
   const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedBranch, setSelectedBranch] = useState("All");
-  const [isPending, setIsPending] = useState(false);
+  const [isPending, setIsPending] = useState(true);
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
@@ -66,7 +66,7 @@ function Appointment() {
   };
 
   const fetchAppointments = async () => {
-    setAppointments(await loadAppointments());
+    setAppointments(await loadAppointments("status=PENDING"));
   };
 
   useEffect(() => {
@@ -281,6 +281,7 @@ function Appointment() {
                 <tr>
                   <th scope="col" className="is-num is-index">#</th>
                   <th scope="col">Vehicle Number</th>
+                  <th scope="col">Customer Name</th>
                   <th scope="col" className="is-num">Date</th>
                   <th scope="col">Branch</th>
                   <th scope="col" className="is-status">Status</th>
@@ -289,7 +290,7 @@ function Appointment() {
               <tbody>
                 {sortedAppointments.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="ap-empty">
+                    <td colSpan={6} className="ap-empty">
                       {loadError ? (
                         <LoadError
                           message={loadError}
@@ -319,6 +320,7 @@ function Appointment() {
                       >
                         <td className="is-num is-index">{index + 1}</td>
                         <td className="is-plate">{appointment.numPlate}</td>
+                        <td>{appointment.customerName}</td>
                         <td className="is-num">
                           {formatDate(appointment.datetime).date}
                         </td>

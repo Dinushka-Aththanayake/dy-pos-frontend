@@ -53,8 +53,9 @@ const getChanges = (initial, values) => {
 };
 
 // customer = null adds a new customer, otherwise it edits that customer.
-// newValues: what is already known about a new customer
-function CustomerForm({ customer, newValues, onClose, onSaved }) {
+// newValues: what is already known about a new customer.
+// phoneLocked: the phone number belongs to a job card and must stay the same
+function CustomerForm({ customer, newValues, phoneLocked, onClose, onSaved }) {
   const admin = isAdmin();
   const isNew = !customer;
   const [initial] = useState(() => toFormValues(customer ?? newValues));
@@ -150,7 +151,12 @@ function CustomerForm({ customer, newValues, onClose, onSaved }) {
           </div>
           <div className="customers-field">
             <label htmlFor="customer-telephone">Telephone</label>
-            <input type="text" maxLength={20} {...fieldProps("telephone")} />
+            <input
+              type="text"
+              maxLength={20}
+              {...fieldProps("telephone")}
+              readOnly={phoneLocked}
+            />
             {errorText("telephone")}
           </div>
           <div className="customers-field">

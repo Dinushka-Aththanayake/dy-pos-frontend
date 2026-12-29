@@ -24,6 +24,8 @@ import {
 
 // Visual only: the item table shows at least this many lines
 const MIN_ITEM_ROWS = 5;
+// Fewer lines when the services of a job card are shown below the items
+const MIN_ITEM_ROWS_WITH_SERVICES = 2;
 
 const SAVE_TIMEOUT_MS = 30000;
 
@@ -359,6 +361,8 @@ function Billing() {
   );
   const finalItemCents = products.reduce((sum, i) => sum + getRowCents(i), 0);
   const itemDiscountCents = totalItemCents - finalItemCents;
+  const minItemRows =
+    services.length > 0 ? MIN_ITEM_ROWS_WITH_SERVICES : MIN_ITEM_ROWS;
   const totalServiceCents = services.reduce((sum, s) => sum + toCents(s.price), 0);
   const totalBillCents = finalItemCents + totalServiceCents;
   const finalBillCents = totalBillCents - toCents(discount);
@@ -606,11 +610,17 @@ function Billing() {
             fieldClassName="billing-field"
             labelClassName="billing-label"
             inputClassName="billing-input"
+            lockedNote={
+              jobCardId
+                ? `These details come from job card ${jobCardId}. ` +
+                  "To change them, edit the job card."
+                : ""
+            }
           />
           {linkedCustomer && (
             <BillCustomer
               customer={linkedCustomer}
-              onChange={customerPicker.clear}
+              onChange={jobCardId ? undefined : customerPicker.clear}
             />
           )}
         </section>
@@ -782,7 +792,7 @@ function Billing() {
               ))}
               {/* Faint ruled lines so the table keeps a steady height */}
               {Array.from(
-                { length: Math.max(0, MIN_ITEM_ROWS - products.length) },
+                { length: Math.max(0, minItemRows - products.length) },
                 (_, i) => (
                   <tr key={`filler-${i}`} className="is-filler" aria-hidden="true">
                     <td colSpan={7} />

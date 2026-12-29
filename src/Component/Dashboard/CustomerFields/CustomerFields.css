@@ -65,6 +65,13 @@ input.customer-fields-locked.customer-fields-locked:hover {
   cursor: not-allowed;
 }
 
+.customer-fields-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 14px;
+  color: #4f6377;
+}
+
 .customer-fields-notice {
   grid-column: 1 / -1;
   margin: 0 0 12px;
