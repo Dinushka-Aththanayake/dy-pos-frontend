@@ -18,6 +18,8 @@ import PeopleIcon from "@mui/icons-material/People";
 import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import PaymentsIcon from "@mui/icons-material/Payments";
+import AssignmentReturnIcon from "@mui/icons-material/AssignmentReturn";
+import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 import { ReactRouterAppProvider } from "@toolpad/core/react-router";
 import { DashboardLayout } from "@toolpad/core/DashboardLayout";
 import { PageContainer } from "@toolpad/core/PageContainer";
@@ -31,6 +33,7 @@ import Inventory from "./Component/Dashboard/Inventory/Inventory";
 import Payout from "./Component/Dashboard/Payout/Payout";
 import Salary from "./Component/Dashboard/Report/Salary/Salary";
 import Sales from "./Component/Dashboard/Report/Sales/Sales";
+import Monthly from "./Component/Dashboard/Report/Monthly/Monthly";
 import Product from "./Component/Dashboard/Product/Product";
 import Customers from "./Component/Dashboard/Customers/Customers";
 import CustomerDetails from "./Component/Dashboard/Customers/CustomerDetails/CustomerDetails";
@@ -38,6 +41,9 @@ import CustomerTransactions from "./Component/Dashboard/Customers/CustomerTransa
 import Debts from "./Component/Dashboard/Debts/Debts";
 import UnpaidBills from "./Component/Dashboard/Debts/UnpaidBills/UnpaidBills";
 import PaymentHistory from "./Component/Dashboard/Debts/PaymentHistory/PaymentHistory";
+import Returns from "./Component/Dashboard/Returns/Returns";
+import GoodsReceived from "./Component/Dashboard/GoodsReceived/GoodsReceived";
+import NewGoodsReceived from "./Component/Dashboard/GoodsReceived/NewGoodsReceived/NewGoodsReceived";
 import { createHashRouter, Outlet } from "react-router";
 import { RouterProvider } from "react-router";
 import Footer from "./Component/Dashboard/Footer/Footer";
@@ -110,6 +116,12 @@ const NAVIGATION = [
       { segment: "payments", title: "Payment History", icon: <PaymentsIcon /> },
     ],
   },
+  { segment: "returns", title: "Returns", icon: <AssignmentReturnIcon /> },
+  {
+    segment: "goods-received",
+    title: "Goods Received",
+    icon: <LocalShippingIcon />,
+  },
   { segment: "payout", title: "Payout", icon: <PaidIcon /> },
   { segment: "appoinment", title: "Appoinment", icon: <DashboardIcon /> },
   { segment: "jobcard", title: "Jobcards", icon: <TaskIcon /> },
@@ -125,6 +137,7 @@ const NAVIGATION = [
     title: "Reports",
     icon: <BarChartIcon />,
     children: [
+      { segment: "monthly", title: "Monthly", icon: <BarChartIcon /> },
       { segment: "sales", title: "Sales", icon: <TimelineIcon /> },
       { segment: "services", title: "Services", icon: <TimelineIcon /> },
       { segment: "salary", title: "Salary", icon: <AttachMoneyIcon /> },
@@ -366,6 +379,35 @@ export const router = createHashRouter([
         ],
       },
       {
+        path: "returns",
+        element: (
+          <ProtectedRoute allowedRoles={["admin", "worker"]}>
+            <Returns />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "goods-received",
+        children: [
+          {
+            path: "",
+            element: (
+              <ProtectedRoute allowedRoles={["admin", "worker"]}>
+                <GoodsReceived />
+              </ProtectedRoute>
+            ),
+          },
+          {
+            path: "new",
+            element: (
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <NewGoodsReceived />
+              </ProtectedRoute>
+            ),
+          },
+        ],
+      },
+      {
         path: "employee",
         children: [
           {
@@ -402,6 +444,14 @@ export const router = createHashRouter([
       {
         path: "reports",
         children: [
+          {
+            path: "monthly",
+            element: (
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <Monthly />
+              </ProtectedRoute>
+            ),
+          },
           {
             path: "sales",
             element: (

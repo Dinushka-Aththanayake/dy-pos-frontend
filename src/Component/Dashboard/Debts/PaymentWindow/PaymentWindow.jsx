@@ -225,7 +225,7 @@ function PaymentWindow({ customerId, billId, onClose }) {
         setError(`The payment was not sent. ${err.message}`);
         return;
       }
-      // The server turns money above the debt into savings without an error
+      // The server takes money above the debt without an error
       if (getDebtMark(latest) !== getDebtMark(customer)) {
         await checkAgain(
           "Nothing was saved. The debt of this customer changed a moment ago. " +
@@ -827,8 +827,7 @@ function PaymentWindow({ customerId, billId, onClose }) {
         {Number(unallocatedCreditAdded) > 0 && (
           <p className="checkout-error" role="alert">
             {formatMoney(unallocatedCreditAdded)} of this payment was more than
-            the debt and was added to the customer&apos;s savings. Please tell an
-            admin.
+            the debt. Please tell an admin.
           </p>
         )}
         {allocations.length > 0 && (

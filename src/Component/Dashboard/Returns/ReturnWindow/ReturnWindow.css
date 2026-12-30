@@ -1,0 +1,13 @@
+/* Return window. Everything else comes from Checkout.css and PaymentWindow.css */
+.return-items .billing-input {
+  width: 110px;
+  text-align: right;
+}
+
+.return-items .billing-input.return-quantity {
+  width: 70px;
+}
+
+.payment-bills.return-items {
+  max-height: 340px;
+}

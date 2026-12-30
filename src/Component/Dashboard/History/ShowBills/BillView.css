@@ -96,6 +96,12 @@
   font-size: 16px;
 }
 
+/* Return and write-off, on the screen only */
+.bill-actions {
+  display: flex;
+  gap: 12px;
+}
+
 /* Payment status, on the screen only */
 .bill-status {
   display: flex;
@@ -210,7 +216,8 @@
     width: 100%;
   }
 
-  .bill-status {
+  .bill-status,
+  .bill-actions {
     display: none;
   }
 

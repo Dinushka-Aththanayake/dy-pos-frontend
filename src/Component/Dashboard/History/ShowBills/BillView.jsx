@@ -7,7 +7,9 @@ import pioneer from "../../../../assets/pioneer.png";
 import lenovo from "../../../../assets/lenovo.png";
 import zunavi from "../../../../assets/zunavi.jpeg";
 import { useLocation, useNavigate } from "react-router-dom";
-import { formatMoney } from "../../../../posApi";
+import ReturnWindow from "../../Returns/ReturnWindow/ReturnWindow";
+import WriteOffWindow from "../../Debts/WriteOffWindow/WriteOffWindow";
+import { formatMoney, isAdmin } from "../../../../posApi";
 import {
   BILL_STATUS_LABELS,
   loadBill,
@@ -23,12 +25,12 @@ function BillView() {
   const { billid, autoprint } = location.state || {};
   const billId = billid || location.state?.billid;
   const autoPrint = autoprint || location.state?.autoprint || false;
-  // Only known right after the sale, from the finalize reply
-  const { savingsUsed = 0, savingsAdded = 0 } = location.state || {};
 
   const [bill, setBill] = useState({});
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  // The open window: "return", "writeOff" or null
+  const [openWindow, setOpenWindow] = useState(null);
 
   useEffect(() => {
     if (billId) {
@@ -48,6 +50,11 @@ function BillView() {
     const timer = setTimeout(() => window.print(), PRINT_DELAY_MS);
     return () => clearTimeout(timer);
   }, [autoPrint, bill.id]);
+
+  const closeWindow = (changed) => {
+    setOpenWindow(null);
+    if (changed) setReloadKey((key) => key + 1);
+  };
 
   const handlePrint = () => {
     window.print();
@@ -95,6 +102,24 @@ function BillView() {
       <button className="print-btn" onClick={handlePrint}>
         Print
       </button>
+      <div className="bill-actions">
+        {bill.finalized && bill.items?.length > 0 && (
+          <button className="print-btn" onClick={() => setOpenWindow("return")}>
+            Return items
+          </button>
+        )}
+        {isOwed && isAdmin() && (
+          <button className="print-btn" onClick={() => setOpenWindow("writeOff")}>
+            Write off debt
+          </button>
+        )}
+      </div>
+      {openWindow === "return" && (
+        <ReturnWindow billId={bill.id} onClose={closeWindow} />
+      )}
+      {openWindow === "writeOff" && (
+        <WriteOffWindow billId={bill.id} onClose={closeWindow} />
+      )}
       {bill.paymentStatus && (
         <div className="bill-status">
           <strong>
@@ -277,24 +302,12 @@ function BillView() {
         <div className="print-final" style={{ fontSize: 12 }}>
           <strong>Final Total:</strong> Rs. {finalTotal.toFixed(2)}
         </div>
-        {/* Extra lines only when money is owed or savings changed, so the
-            normal paid receipt stays the same */}
-        {savingsUsed > 0 && (
-          <div style={{ fontSize: 13 }}>
-            <strong>Savings Used:</strong> Rs. {Number(savingsUsed).toFixed(2)}
-          </div>
-        )}
-        {savingsAdded > 0 && (
-          <div style={{ fontSize: 13 }}>
-            <strong>Added to Savings:</strong> Rs.{" "}
-            {Number(savingsAdded).toFixed(2)}
-          </div>
-        )}
+        {/* Extra lines only when money is owed, so the normal paid receipt
+            stays the same */}
         {isOwed && (
           <>
             <div style={{ fontSize: 13 }}>
-              <strong>{savingsUsed > 0 ? "Paid (with savings):" : "Paid:"}</strong>{" "}
-              Rs. {Number(bill.paidAmount).toFixed(2)}
+              <strong>Paid:</strong> Rs. {Number(bill.paidAmount).toFixed(2)}
             </div>
             {bill.returnedAmount > 0 && (
               <div style={{ fontSize: 13 }}>

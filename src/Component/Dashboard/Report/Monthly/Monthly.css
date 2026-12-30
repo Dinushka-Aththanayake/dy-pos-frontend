@@ -1,0 +1,105 @@
+/* Monthly report. Colours, tables and buttons come from Customers.css */
+.monthly-table table {
+  /* Joined borders do not move with a fixed column */
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.monthly-table th:first-child,
+.monthly-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+  border-right: 1px solid var(--c-border);
+}
+
+.monthly-table th:first-child {
+  background: #f5f9fd;
+}
+
+.monthly-table tbody tr:hover td:first-child {
+  background: var(--c-primary-tint);
+}
+
+.monthly-table .is-group {
+  text-align: center;
+  color: rgb(0, 51, 102);
+}
+
+/* A line between sales, money received and the other figures */
+.monthly-table .is-start {
+  border-left: 2px solid var(--c-border-input);
+}
+
+.monthly-table .is-minus {
+  color: var(--c-danger);
+}
+
+.monthly-table tfoot td {
+  font-weight: 600;
+  background: #f5f9fd;
+  border-top: 2px solid var(--c-border-input);
+  border-bottom: 0;
+}
+
+.monthly-table tfoot td:first-child {
+  background: #f5f9fd;
+}
+
+.monthly-notes {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding-left: 18px;
+}
+
+.monthly-filters {
+  align-items: flex-end;
+}
+
+.monthly-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.monthly-groups .customers-panel {
+  margin: 0;
+}
+
+.monthly-groups h3 {
+  margin: 0;
+  color: rgb(0, 51, 102);
+}
+
+.monthly-figures {
+  margin: 8px 0 0;
+}
+
+.monthly-figures > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-top: 1px solid var(--c-border);
+}
+
+.monthly-figures dt {
+  color: var(--c-ink-muted);
+}
+
+.monthly-figures dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.monthly-figures .is-total {
+  font-weight: 700;
+}
+
+.monthly-figures .is-total dt {
+  color: var(--c-ink);
+}

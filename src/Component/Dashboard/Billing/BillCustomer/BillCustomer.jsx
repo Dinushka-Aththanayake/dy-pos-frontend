@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { formatMoney, getJson } from "../../../../posApi";
 
-// Debt, available credit and savings of the customer on the bill.
+// Debt and available credit of the customer on the bill.
 // A problem here is only shown; it must not stop the bill.
 // Without onChange the customer of this bill cannot be changed.
 function BillCustomer({ customer, onChange }) {
@@ -45,10 +45,6 @@ function BillCustomer({ customer, onChange }) {
                   : formatMoney(summary?.availableCredit)
               )}
             </dd>
-          </div>
-          <div>
-            <dt>Savings</dt>
-            <dd>{show(formatMoney(summary?.creditBalance))}</dd>
           </div>
         </dl>
       )}

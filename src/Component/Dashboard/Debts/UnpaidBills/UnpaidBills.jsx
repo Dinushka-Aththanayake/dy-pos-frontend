@@ -3,8 +3,9 @@ import { useNavigate } from "react-router-dom";
 import "../../Customers/Customers.css";
 import "../Debts.css";
 import PaymentWindow from "../PaymentWindow/PaymentWindow";
+import WriteOffWindow from "../WriteOffWindow/WriteOffWindow";
 import LoadError from "../../LoadError/LoadError";
-import { formatMoney } from "../../../../posApi";
+import { formatMoney, isAdmin } from "../../../../posApi";
 import { BILL_STATUS_LABELS, toSriLankaDay } from "../../../../billHelpers";
 import {
   buildPath,
@@ -32,6 +33,8 @@ function UnpaidBills() {
   const [filters, setFilter] = useUrlFilters(NO_FILTERS);
   // The bill the payment window was opened for
   const [paying, setPaying] = useState(null);
+  const [writingOffId, setWritingOffId] = useState(null);
+  const admin = isAdmin();
   const branches = useServerList("/branches/findAll");
 
   const problem =
@@ -235,7 +238,7 @@ function UnpaidBills() {
                         )}
                       </td>
                       <td>
-                        <div className="customers-row-actions">
+                        <div className="customers-row-actions debts-bill-actions">
                           <button
                             type="button"
                             className="customers-btn customers-btn--secondary customers-btn--sm"
@@ -259,6 +262,16 @@ function UnpaidBills() {
                               Pay
                             </button>
                           )}
+                          {admin && (
+                            <button
+                              type="button"
+                              className="customers-btn customers-btn--danger customers-btn--sm"
+                              aria-label={`Write off bill ${bill.id}`}
+                              onClick={() => setWritingOffId(bill.id)}
+                            >
+                              Write off
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -270,6 +283,15 @@ function UnpaidBills() {
         </>
       )}
 
+      {writingOffId && (
+        <WriteOffWindow
+          billId={writingOffId}
+          onClose={(changed) => {
+            setWritingOffId(null);
+            if (changed) reload();
+          }}
+        />
+      )}
       {paying && (
         <PaymentWindow
           customerId={paying.customer.id}

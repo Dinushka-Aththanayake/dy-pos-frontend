@@ -1,0 +1,14 @@
+/* Choosing the bill of a new return. Everything else comes from Checkout.css,
+   PaymentWindow.css and Customers.css */
+.find-bill-number {
+  display: flex;
+  gap: 12px;
+}
+
+.find-bill-number .billing-input {
+  width: 190px;
+}
+
+.find-bill-customer.customers {
+  padding: 0;
+}

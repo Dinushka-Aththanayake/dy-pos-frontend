@@ -1,0 +1,41 @@
+/* Goods received form. Everything else comes from Customers.css and Checkout.css */
+.goods-form-top {
+  display: grid;
+  grid-template-columns: 2fr 1fr 2fr;
+  gap: 16px;
+}
+
+.goods-table .customers-input {
+  width: 130px;
+  text-align: right;
+}
+
+.goods-table .customers-input.goods-quantity {
+  width: 90px;
+}
+
+.goods-section {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.goods-section > * {
+  margin: 0;
+}
+
+.goods-modes {
+  display: flex;
+  gap: 24px;
+}
+
+.goods-modes .debts-check {
+  align-self: auto;
+}
+
+.goods-extra {
+  padding: 12px;
+  color: #7a4b00;
+  background: #fff4dd;
+  border-radius: 8px;
+}
