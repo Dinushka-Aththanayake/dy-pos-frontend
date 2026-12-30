@@ -227,14 +227,6 @@ function CustomerDetails() {
             <dd>{customer.telephone}</dd>
           </div>
           <div>
-            <dt>Type</dt>
-            <dd>{customer.type === "WHOLESALE" ? "Wholesale" : "Retail"}</dd>
-          </div>
-          <div>
-            <dt>Vehicle Number</dt>
-            <dd>{customer.numPlate || "-"}</dd>
-          </div>
-          <div>
             <dt>Address</dt>
             <dd>{customer.address || "-"}</dd>
           </div>

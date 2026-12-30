@@ -16,7 +16,6 @@ function Customers() {
 
   const [searchText, setSearchText] = useState(savedFilters?.search ?? "");
   const [search, setSearch] = useState((savedFilters?.search ?? "").trim());
-  const [type, setType] = useState(savedFilters?.type ?? "");
   const [status, setStatus] = useState(savedFilters?.status ?? "true");
 
   const [customers, setCustomers] = useState([]);
@@ -37,7 +36,6 @@ function Customers() {
     const controller = new AbortController();
     const params = new URLSearchParams();
     if (search) params.append("search", search);
-    if (type) params.append("type", type);
     if (status) params.append("isActive", status);
 
     setLoading(true);
@@ -60,7 +58,7 @@ function Customers() {
       });
 
     return () => controller.abort();
-  }, [search, type, status, reloadKey]);
+  }, [search, status, reloadKey]);
 
   const reload = () => setReloadKey((key) => key + 1);
 
@@ -103,7 +101,7 @@ function Customers() {
     }
   };
 
-  const hasFilters = Boolean(search || type || status);
+  const hasFilters = Boolean(search || status);
 
   return (
     <div className="customers">
@@ -126,20 +124,10 @@ function Customers() {
           type="text"
           className="customers-input customers-search"
           aria-label="Search customers"
-          placeholder="Search by Name, Telephone or Vehicle Number..."
+          placeholder="Search by Name or Telephone..."
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
         />
-        <select
-          className="customers-input"
-          aria-label="Customer type"
-          value={type}
-          onChange={(e) => setType(e.target.value)}
-        >
-          <option value="">All types</option>
-          <option value="RETAIL">Retail</option>
-          <option value="WHOLESALE">Wholesale</option>
-        </select>
         <select
           className="customers-input"
           aria-label="Customer status"
@@ -180,8 +168,6 @@ function Customers() {
               <tr>
                 <th>Name</th>
                 <th>Telephone</th>
-                <th>Vehicle No</th>
-                <th>Type</th>
                 <th className="is-num">Debt</th>
                 <th className="is-num">Overdue</th>
                 <th>Status</th>
@@ -193,8 +179,6 @@ function Customers() {
                 <tr key={customer.id}>
                   <td className="is-name">{customer.name}</td>
                   <td>{customer.telephone}</td>
-                  <td className="is-nowrap">{customer.numPlate || "-"}</td>
-                  <td>{customer.type === "WHOLESALE" ? "Wholesale" : "Retail"}</td>
                   <td className="is-num">{formatMoney(customer.outstandingDebt)}</td>
                   <td
                     className={
@@ -212,7 +196,7 @@ function Customers() {
                         aria-label={`View ${customer.name}`}
                         onClick={() =>
                           navigate(`/customers/${customer.id}`, {
-                            state: { filters: { search: searchText, type, status } },
+                            state: { filters: { search: searchText, status } },
                           })
                         }
                       >

@@ -44,6 +44,30 @@ export const formatAmount = (value) =>
     maximumFractionDigits: 2,
   });
 
+// Highest profit first
+export const sortByProfit = (rows, profitKey) =>
+  [...rows].sort((a, b) => b[profitKey] - a[profitKey]);
+
+const INCOME_KEYS = ["totalSales", "netSales"];
+const LOSS_KEYS = [
+  "outstandingCustomerDebts",
+  "outstandingDebt",
+  "writtenOffDebtAmount",
+  "totalRealizedLoss",
+  "losses",
+  "writeOffLoss",
+];
+const PROFIT_KEYS = ["netRealizedProfit", "netProfit"];
+
+// Colour class: income blue, debt and losses red, net profit green. Leave out
+// value for a column title.
+export const getToneClass = (key, value) => {
+  if (INCOME_KEYS.includes(key)) return "is-income";
+  if (LOSS_KEYS.includes(key)) return value === 0 ? "" : "is-loss";
+  if (PROFIT_KEYS.includes(key)) return value < 0 ? "is-loss" : "is-profit";
+  return "";
+};
+
 // Adds monthly amounts for the year total, in whole cents
 export const sumAmounts = (values) =>
   fromCents(values.reduce((sum, value) => sum + toCents(value), 0));

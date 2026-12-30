@@ -139,7 +139,7 @@ function JobCard() {
               <thead>
                 <tr>
                   <th scope="col" className="is-num is-index">#</th>
-                  <th scope="col">Vehicle Num</th>
+                  <th scope="col">Customer</th>
                   <th scope="col" className="is-num">Created</th>
                   <th scope="col" className="is-num">Completed</th>
                   <th scope="col" className="is-status">Status</th>
@@ -172,7 +172,9 @@ function JobCard() {
                     }${activeJobCard?.id === jobCard.id ? " is-selected" : ""}`}
                   >
                     <td className="is-num is-index">{index + 1}</td>
-                    <td className="is-plate">{jobCard.numPlate}</td>
+                    <td className="is-customer" title={jobCard.customerName}>
+                      {jobCard.customerName || "-"}
+                    </td>
                     <td className="is-num">{formatDate(jobCard.created).date}</td>
                     <td className="is-num">{formatDate(jobCard.completed).date}</td>
                     <td className="is-status">

@@ -517,14 +517,6 @@ function NewGoodsReceived() {
                 {customer.unpaidBillCount} unpaid bill(s)
               </p>
             )}
-            {/* The server still checks this type; see contract section 8.1 */}
-            {customer && customer.type !== "WHOLESALE" && (
-              <p className="goods-extra">
-                The server only takes goods from customers saved with the type
-                Wholesale, so it will refuse this one. Change the type first:
-                Customers, View, Edit.
-              </p>
-            )}
           </div>
         </section>
 

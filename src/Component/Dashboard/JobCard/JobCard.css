@@ -272,10 +272,14 @@
   color: var(--jc-ink-muted);
 }
 
-.jc-table td.is-plate {
+/* Takes the free space; a long name is cut, so the row stays one line high */
+.jc-table td.is-customer {
+  width: 100%;
+  max-width: 0;
   font-weight: 600;
   white-space: nowrap;
-  letter-spacing: 0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .jc-table td.is-strong {
@@ -309,7 +313,7 @@
   background: var(--jc-primary-tint-strong);
 }
 
-.jc-table tbody tr.jc-row.is-selected td.is-plate {
+.jc-table tbody tr.jc-row.is-selected td.is-customer {
   color: var(--jc-navy);
 }
 

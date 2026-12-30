@@ -10,6 +10,7 @@ import {
   MONTH_NAMES,
   formatAmount,
   getCurrentMonth,
+  getToneClass,
   startsAtUtcMidnight,
   sumAmounts,
   useYearReport,
@@ -49,6 +50,7 @@ const getCellClass = (column, value) =>
     column.isStart && "is-start",
     /^(totalSales|totalMoneyReceived|netRealizedProfit)$/.test(column.key) && "is-name",
     value < 0 && "is-minus",
+    getToneClass(column.key, value),
   ]
     .filter(Boolean)
     .join(" ");
@@ -88,10 +90,15 @@ function Monthly() {
   const splitProblems = shownMonths.filter((month) => months[month].split?.problem);
 
   const renderTotal = (column) => {
-    if (column.isBalance) return "-";
     const values = loaded.map((month) => getValue(column, month));
-    if (values.some((value) => value === undefined)) return "Not available";
-    return formatAmount(sumAmounts(values));
+    const total = values.includes(undefined) ? undefined : sumAmounts(values);
+    let text = total === undefined ? "Not available" : formatAmount(total);
+    if (column.isBalance) text = "-";
+    return (
+      <td key={column.label} className={getCellClass(column, total)}>
+        {text}
+      </td>
+    );
   };
 
   let totalLabel = "Total";
@@ -203,11 +210,7 @@ function Monthly() {
             <tfoot>
               <tr>
                 <td>{totalLabel}</td>
-                {COLUMNS.map((column) => (
-                  <td key={column.label} className={getCellClass(column)}>
-                    {renderTotal(column)}
-                  </td>
-                ))}
+                {COLUMNS.map(renderTotal)}
               </tr>
             </tfoot>
           )}

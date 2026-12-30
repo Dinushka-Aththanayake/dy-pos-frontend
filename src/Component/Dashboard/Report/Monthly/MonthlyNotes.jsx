@@ -11,8 +11,9 @@ function MonthlyNotes({ showUtcNote, children }) {
         bills. Do not add them together.
       </li>
       <li>
-        Net profit counts only bills that are paid, less losses. Salaries and
-        payouts are not taken off.
+        Profit already paid is the profit in the money customers have paid. Net
+        profit is that, less the loss from write-offs. Salaries and payouts are not
+        taken off.
       </li>
       <li>
         Extra money given back for goods received is not recorded by the server, so

@@ -3,10 +3,11 @@ import { useNavigate } from "react-router-dom";
 import "../Customers/Customers.css";
 import "./Debts.css";
 import PaymentWindow from "./PaymentWindow/PaymentWindow";
-import { formatMoney, parseMoney } from "../../../posApi";
+import CustomerWriteOff from "./WriteOffWindow/CustomerWriteOff";
+import { formatMoney, isAdmin, parseMoney } from "../../../posApi";
 import { buildPath, useServerList, useUrlFilters } from "../../../paymentHelpers";
 
-const NO_FILTERS = { search: "", type: "", min: "", max: "", overdue: "" };
+const NO_FILTERS = { search: "", min: "", max: "", overdue: "" };
 
 const findFilterProblem = (min, max) => {
   if (min === undefined || max === undefined) {
@@ -23,6 +24,9 @@ function Debts() {
   const navigate = useNavigate();
   const [filters, setFilter] = useUrlFilters(NO_FILTERS);
   const [payingId, setPayingId] = useState(null);
+  // The customer whose bill is written off
+  const [writingOff, setWritingOff] = useState(null);
+  const admin = isAdmin();
 
   const minDebt = parseMoney(filters.min);
   const maxDebt = parseMoney(filters.max);
@@ -32,7 +36,6 @@ function Debts() {
       ? null
       : buildPath("/customers/debts", {
           search: filters.search.trim(),
-          type: filters.type,
           minDebt,
           maxDebt,
           overdueOnly: filters.overdue,
@@ -53,22 +56,10 @@ function Debts() {
           <input
             type="text"
             className="customers-input"
-            placeholder="Name, Telephone or Vehicle Number..."
+            placeholder="Name or Telephone..."
             value={filters.search}
             onChange={(e) => setFilter("search", e.target.value)}
           />
-        </label>
-        <label className="debts-filter">
-          Customer type
-          <select
-            className="customers-input"
-            value={filters.type}
-            onChange={(e) => setFilter("type", e.target.value)}
-          >
-            <option value="">All types</option>
-            <option value="RETAIL">Retail</option>
-            <option value="WHOLESALE">Wholesale</option>
-          </select>
         </label>
         <label className="debts-filter">
           Minimum debt
@@ -145,16 +136,15 @@ function Debts() {
             </div>
           ) : (
             <div className="customers-table-scroll" aria-busy={loading}>
-              <table className="customers-table">
+              <table className="customers-table customers-table--bills">
                 <thead>
                   <tr>
                     <th>Name</th>
                     <th>Telephone</th>
-                    <th>Type</th>
                     <th className="is-num">Debt</th>
                     <th className="is-num">Overdue</th>
                     <th className="is-num">Unpaid Bills</th>
-                    <th>Action</th>
+                    <th className="debts-actions">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -167,9 +157,6 @@ function Debts() {
                         )}
                       </td>
                       <td>{customer.telephone}</td>
-                      <td>
-                        {customer.type === "WHOLESALE" ? "Wholesale" : "Retail"}
-                      </td>
                       <td className="is-num is-name">
                         {formatMoney(customer.outstandingDebt)}
                       </td>
@@ -181,7 +168,7 @@ function Debts() {
                         {formatMoney(customer.overdueDebt)}
                       </td>
                       <td className="is-num">{customer.unpaidBillCount}</td>
-                      <td>
+                      <td className="debts-actions">
                         <div className="customers-row-actions">
                           <button
                             type="button"
@@ -203,6 +190,16 @@ function Debts() {
                           >
                             Take payment
                           </button>
+                          {admin && (
+                            <button
+                              type="button"
+                              className="customers-btn customers-btn--danger customers-btn--sm"
+                              aria-label={`Write off a bill of ${customer.name}`}
+                              onClick={() => setWritingOff(customer)}
+                            >
+                              Write off
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -214,6 +211,15 @@ function Debts() {
         </>
       )}
 
+      {writingOff && (
+        <CustomerWriteOff
+          customer={writingOff}
+          onClose={(changed) => {
+            setWritingOff(null);
+            if (changed) reload();
+          }}
+        />
+      )}
       {payingId && (
         <PaymentWindow
           customerId={payingId}

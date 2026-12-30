@@ -7,6 +7,8 @@ import {
   MONTH_NAMES,
   formatAmount,
   getCurrentMonth,
+  getToneClass,
+  sortByProfit,
   startsAtUtcMidnight,
   useMonthReport,
 } from "../../../../reportHelpers";
@@ -36,17 +38,14 @@ const FIGURE_GROUPS = [
   },
   {
     title: "Cost",
-    figures: [
-      ["grossCostOfProductsSold", "Cost of products sold"],
-      ["restockedReturnCost", "Cost of returned products"],
-      ["costOfProductsSold", "Net cost of products sold", true],
-    ],
+    hint: "Buying price of the products sold. Returned products are not counted.",
+    figures: [["costOfProductsSold", "Cost of products sold", true]],
   },
   {
     title: "Profit and losses",
     figures: [
-      ["actualProfitFromPayments", "Profit from payments"],
-      ["writtenOffCostLoss", "Loss from write-offs"],
+      ["actualProfitFromPayments", "Profit already paid"],
+      ["totalRealizedLoss", "Loss from write-offs"],
       ["netRealizedProfit", "Net profit", true],
     ],
   },
@@ -73,10 +72,10 @@ const CUSTOMER_COLUMNS = [
   ["totalMoneyReceived", "Net money received"],
   ["goodsReceivedValue", "Goods received"],
   ["costOfProductsSold", "Cost"],
-  ["actualProfitFromPayments", "Profit from payments"],
+  ["actualProfitFromPayments", "Profit already paid"],
   ["unrealizedProfitOnUnpaidBills", "Profit in unpaid bills"],
   ["outstandingDebt", "Debt at month end"],
-  ["losses", "Losses"],
+  ["losses", "Loss from write-offs"],
   ["netRealizedProfit", "Net profit"],
 ];
 
@@ -91,29 +90,35 @@ const PRODUCT_COLUMNS = [
   ["returnsAmount", "Returns"],
   ["netSales", "Net income"],
   ["costOfProductsSold", "Cost"],
-  ["grossProfit", "Profit on sales"],
-  ["realizedProfit", "Profit from payments"],
+  ["grossProfit", "Profit on all sales"],
+  ["realizedProfit", "Profit already paid"],
   ["unrealizedProfit", "Profit in unpaid bills"],
-  ["writeOffLoss", "Write-off loss"],
+  ["writeOffLoss", "Loss from write-offs"],
   ["netProfit", "Net profit"],
 ];
 const SERVICE_FIGURES = [
   ["grossSales", "Income before discount"],
   ["discountAllocated", "Discounts"],
   ["netSales", "Net income"],
-  ["realizedProfit", "Profit from payments"],
+  ["realizedProfit", "Profit already paid"],
   ["unrealizedProfit", "Profit in unpaid bills"],
-  ["writeOffLoss", "Write-off loss"],
+  ["writeOffLoss", "Loss from write-offs"],
   ["netProfit", "Net profit", true],
 ];
 
-const getNumberClass = (value) => (value < 0 ? "is-num is-minus" : "is-num");
+const getNumberClass = (value, key) =>
+  ["is-num", value < 0 && "is-minus", getToneClass(key, value)]
+    .filter(Boolean)
+    .join(" ");
 
 function Figures({ source, figures, children }) {
   return (
     <dl className="monthly-figures">
       {figures.map(([key, label, isTotal]) => (
-        <div key={key} className={isTotal ? "is-total" : undefined}>
+        <div
+          key={key}
+          className={`${isTotal ? "is-total" : ""} ${getToneClass(key, source[key])}`}
+        >
           <dt>{label}</dt>
           <dd>{formatAmount(source[key])}</dd>
         </div>
@@ -134,7 +139,7 @@ function ReportTable({ rows, getKey, firstColumns, quantities = [], amounts, emp
               <th key={label}>{label}</th>
             ))}
             {[...quantities, ...amounts].map(([key, label]) => (
-              <th key={key} className="is-num">
+              <th key={key} className={getNumberClass(undefined, key)}>
                 {label}
               </th>
             ))}
@@ -152,7 +157,7 @@ function ReportTable({ rows, getKey, firstColumns, quantities = [], amounts, emp
                 </td>
               ))}
               {amounts.map(([key]) => (
-                <td key={key} className={getNumberClass(row[key])}>
+                <td key={key} className={getNumberClass(row[key], key)}>
                   {formatAmount(row[key])}
                 </td>
               ))}
@@ -223,7 +228,10 @@ function MonthDetails({ year, month, onBack }) {
                   <tr key={key} className={isTotal ? "is-name" : undefined}>
                     <td>{label}</td>
                     {["RETAIL", "WHOLESALE"].map((type) => (
-                      <td key={type} className={getNumberClass(bySaleType[type][key])}>
+                      <td
+                        key={type}
+                        className={getNumberClass(bySaleType[type][key], key)}
+                      >
                         {formatAmount(bySaleType[type][key])}
                       </td>
                     ))}
@@ -239,9 +247,9 @@ function MonthDetails({ year, month, onBack }) {
           <Figures source={jobsSummary} figures={SERVICE_FIGURES} />
         </section>
 
-        <h3 className="customers-subtitle">By Customer ({byCustomer.length})</h3>
+        <h3 className="customers-subtitle">By Customer ({byCustomer.length}) - highest net profit first</h3>
         <ReportTable
-          rows={byCustomer}
+          rows={sortByProfit(byCustomer, "netRealizedProfit")}
           getKey={(row) => row.customerId ?? "walk-in"}
           firstColumns={[
             ["Customer", (row) => row.customerName],
@@ -251,9 +259,9 @@ function MonthDetails({ year, month, onBack }) {
           empty="No customers in this month."
         />
 
-        <h3 className="customers-subtitle">By Product ({byProduct.length})</h3>
+        <h3 className="customers-subtitle">By Product ({byProduct.length}) - highest net profit first</h3>
         <ReportTable
-          rows={byProduct}
+          rows={sortByProfit(byProduct, "netProfit")}
           getKey={(row) => row.barCode}
           firstColumns={[
             ["Product", (row) => row.name],

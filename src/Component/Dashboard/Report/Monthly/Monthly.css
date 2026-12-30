@@ -103,3 +103,22 @@
 .monthly-figures .is-total dt {
   color: var(--c-ink);
 }
+
+/* Income blue, debt and losses red, net profit green */
+.monthly-table .is-income,
+.monthly-figures .is-income :is(dt, dd) {
+  font-weight: 700;
+  color: #1565c0;
+}
+
+.monthly-table .is-loss,
+.monthly-figures .is-loss :is(dt, dd) {
+  font-weight: 700;
+  color: var(--c-danger);
+}
+
+.monthly-table .is-profit,
+.monthly-figures .is-profit :is(dt, dd) {
+  font-weight: 700;
+  color: #2e7d32;
+}

@@ -106,11 +106,9 @@ export const useCustomerPicker = (record = {}, onCustomerReplaced) => {
     setTelephone(chosen.telephone);
   };
 
-  // A customer that was just created, with the vehicle typed in that window
   const addCreated = (created) => {
     setAllCustomers((current) => [...current, created]);
     select(created);
-    if (created.numPlate) setNumPlate(created.numPlate);
   };
 
   const clear = () => {

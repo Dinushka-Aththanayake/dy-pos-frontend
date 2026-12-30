@@ -5,17 +5,17 @@ import "../Customers.css";
 import { isAdmin, parseMoney, parseWholeNumber, postJson } from "../../../../posApi";
 
 const DEFAULT_CREDIT_PERIOD = "14";
+const DEFAULT_CREDIT_LIMIT = "100000";
 // These can be cleared, so empty text is sent as null
-const CLEARABLE_FIELDS = ["address", "numPlate", "notes"];
+const CLEARABLE_FIELDS = ["address", "notes"];
 
-const toFormValues = (customer) => ({
+const toFormValues = (customer, isNew) => ({
   name: customer?.name ?? "",
   telephone: customer?.telephone ?? "",
-  type: customer?.type ?? "RETAIL",
   address: customer?.address ?? "",
-  numPlate: customer?.numPlate ?? "",
   creditPeriodDays: String(customer?.creditPeriodDays ?? DEFAULT_CREDIT_PERIOD),
-  creditLimit: customer?.creditLimit == null ? "" : String(customer.creditLimit),
+  // A saved customer without a limit stays empty
+  creditLimit: isNew ? DEFAULT_CREDIT_LIMIT : String(customer.creditLimit ?? ""),
   notes: customer?.notes ?? "",
 });
 
@@ -58,7 +58,7 @@ const getChanges = (initial, values) => {
 function CustomerForm({ customer, newValues, phoneLocked, onClose, onSaved }) {
   const admin = isAdmin();
   const isNew = !customer;
-  const [initial] = useState(() => toFormValues(customer ?? newValues));
+  const [initial] = useState(() => toFormValues(customer ?? newValues, isNew));
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState({});
   const [saveError, setSaveError] = useState("");
@@ -71,10 +71,7 @@ function CustomerForm({ customer, newValues, phoneLocked, onClose, onSaved }) {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setValues((prev) => ({
-      ...prev,
-      [name]: name === "numPlate" ? value.toUpperCase() : value,
-    }));
+    setValues((prev) => ({ ...prev, [name]: value }));
     setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
@@ -158,17 +155,6 @@ function CustomerForm({ customer, newValues, phoneLocked, onClose, onSaved }) {
               readOnly={phoneLocked}
             />
             {errorText("telephone")}
-          </div>
-          <div className="customers-field">
-            <label htmlFor="customer-type">Type</label>
-            <select {...fieldProps("type")}>
-              <option value="RETAIL">Retail</option>
-              <option value="WHOLESALE">Wholesale</option>
-            </select>
-          </div>
-          <div className="customers-field">
-            <label htmlFor="customer-numPlate">Vehicle Number</label>
-            <input type="text" maxLength={20} {...fieldProps("numPlate")} />
           </div>
           <div className="customers-field customers-field--wide">
             <label htmlFor="customer-address">Address</label>

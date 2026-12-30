@@ -4,8 +4,8 @@ import "../../Customers/Customers.css";
 import "../Debts.css";
 import PaymentWindow from "../PaymentWindow/PaymentWindow";
 import WriteOffWindow from "../WriteOffWindow/WriteOffWindow";
-import LoadError from "../../LoadError/LoadError";
 import { formatMoney, isAdmin } from "../../../../posApi";
+import { formatAmount } from "../../../../reportHelpers";
 import { BILL_STATUS_LABELS, toSriLankaDay } from "../../../../billHelpers";
 import {
   buildPath,
@@ -17,7 +17,6 @@ import {
 
 const NO_FILTERS = {
   search: "",
-  branch: "",
   saleType: "",
   status: "",
   from: "",
@@ -35,7 +34,6 @@ function UnpaidBills() {
   const [paying, setPaying] = useState(null);
   const [writingOffId, setWritingOffId] = useState(null);
   const admin = isAdmin();
-  const branches = useServerList("/branches/findAll");
 
   const problem =
     filters.from && filters.to && filters.from > filters.to
@@ -46,7 +44,6 @@ function UnpaidBills() {
       ? null
       : buildPath("/bills/outstanding", {
           search: filters.search.trim(),
-          branchId: filters.branch,
           saleType: filters.saleType,
           paymentStatus: filters.status,
           dueAfter: toDayStartIso(filters.from),
@@ -104,13 +101,6 @@ function UnpaidBills() {
             onChange={(e) => setFilter("search", e.target.value)}
           />
         </label>
-        {renderSelect("Branch", "branch", [
-          ["", "All branches"],
-          ...(Array.isArray(branches.data) ? branches.data : []).map((branch) => [
-            String(branch.id),
-            branch.name,
-          ]),
-        ])}
         {renderSelect("Sale type", "saleType", [
           ["", "All types"],
           ["RETAIL", "Retail"],
@@ -132,14 +122,6 @@ function UnpaidBills() {
           Overdue only
         </label>
       </div>
-      {branches.error && (
-        <p>
-          <LoadError
-            message={`Branches not loaded: ${branches.error}`}
-            onRetry={branches.reload}
-          />
-        </p>
-      )}
 
       {problem ? (
         <div className="customers-message customers-message--error" role="alert">
@@ -191,14 +173,13 @@ function UnpaidBills() {
                   <tr>
                     <th>Bill No</th>
                     <th>Customer</th>
-                    <th>Branch</th>
                     <th>Sale Type</th>
                     <th>Due Date</th>
-                    <th className="is-num">Total</th>
-                    <th className="is-num">Paid</th>
-                    <th className="is-num">Remaining</th>
+                    <th className="is-num">Total (Rs.)</th>
+                    <th className="is-num">Paid (Rs.)</th>
+                    <th className="is-num">Remaining (Rs.)</th>
                     <th>Status</th>
-                    <th>Action</th>
+                    <th className="debts-actions">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -212,7 +193,6 @@ function UnpaidBills() {
                         <br />
                         {bill.customer?.telephone || bill.customerTelephone}
                       </td>
-                      <td>{bill.branch?.name || "-"}</td>
                       <td>
                         {bill.saleType === "WHOLESALE" ? "Wholesale" : "Retail"}
                       </td>
@@ -223,12 +203,12 @@ function UnpaidBills() {
                       >
                         {formatDay(bill.dueDate)}
                       </td>
-                      <td className="is-num">{formatMoney(bill.totalAmount)}</td>
-                      <td className="is-num">{formatMoney(bill.paidAmount)}</td>
+                      <td className="is-num">{formatAmount(bill.totalAmount)}</td>
+                      <td className="is-num">{formatAmount(bill.paidAmount)}</td>
                       <td className="is-num is-name">
-                        {formatMoney(bill.remainingAmount)}
+                        {formatAmount(bill.remainingAmount)}
                       </td>
-                      <td>
+                      <td className="debts-status">
                         {BILL_STATUS_LABELS[bill.paymentStatus] ||
                           bill.paymentStatus}
                         {bill.isOverdue && (
@@ -237,8 +217,8 @@ function UnpaidBills() {
                           </span>
                         )}
                       </td>
-                      <td>
-                        <div className="customers-row-actions debts-bill-actions">
+                      <td className="debts-actions">
+                        <div className="customers-row-actions">
                           <button
                             type="button"
                             className="customers-btn customers-btn--secondary customers-btn--sm"

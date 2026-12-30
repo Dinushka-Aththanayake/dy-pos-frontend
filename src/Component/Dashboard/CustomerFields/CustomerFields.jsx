@@ -46,7 +46,6 @@ function CustomerFields({
     return {
       name: isPhone ? "" : typed,
       telephone: isPhone ? typed : telephone,
-      numPlate,
     };
   };
 
@@ -172,7 +171,6 @@ function CustomerFields({
           onSaved={(created) => {
             focusVehicleRef.current = !locked;
             picker.addCreated(created);
-            if (locked) picker.setNumPlate(numPlate);
             setAdding(false);
           }}
         />

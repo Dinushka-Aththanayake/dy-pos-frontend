@@ -44,10 +44,15 @@
   margin-bottom: 16px;
 }
 
-/* Write off goes below View and Pay, so the table fits on small screens */
-.customers-table .debts-bill-actions {
-  flex-wrap: wrap;
-  width: 110px;
+/* As narrow as its buttons, which stay on one line */
+.customers-table .debts-actions {
+  width: 1%;
+}
+
+/* The overdue mark goes below the status, next to the telephone line */
+.debts-status .customers-tag {
+  display: table;
+  margin-left: 0;
 }
 
 .debts-link {
