@@ -471,18 +471,7 @@ function Billing() {
     const lines = ["Bill saved successfully!"];
     if (finalBill.customer) {
       lines.push(`Total: ${formatMoney(finalBill.totalAmount)}`);
-      if (finalBill.creditAppliedAmount > 0) {
-        lines.push(`Savings used: ${formatMoney(finalBill.creditAppliedAmount)}`);
-      }
-      if (finalBill.overpaymentCreditAdded > 0) {
-        lines.push(
-          `Added to savings: ${formatMoney(finalBill.overpaymentCreditAdded)}`
-        );
-      }
-      lines.push(
-        `Paid${finalBill.creditAppliedAmount > 0 ? " (with savings)" : ""}: ` +
-          formatMoney(finalBill.paidAmount)
-      );
+      lines.push(`Paid: ${formatMoney(finalBill.paidAmount)}`);
       if (finalBill.remainingAmount > 0) {
         lines.push(`Remaining: ${formatMoney(finalBill.remainingAmount)}`);
         if (finalBill.dueDate) {
@@ -514,8 +503,6 @@ function Billing() {
         state: {
           billid: finalBill.id,
           autoprint: true, // Set to true to trigger auto-print
-          savingsUsed: finalBill.creditAppliedAmount || 0,
-          savingsAdded: finalBill.overpaymentCreditAdded || 0,
         },
       });
     } else {

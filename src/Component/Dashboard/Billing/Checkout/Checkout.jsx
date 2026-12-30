@@ -42,8 +42,6 @@ function Checkout({
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [useSavings, setUseSavings] = useState(false);
-  const [savingsText, setSavingsText] = useState("");
   const [mode, setMode] = useState("FULL");
   // null follows the amount to pay until staff type something else
   const [receivedText, setReceivedText] = useState(null);
@@ -65,7 +63,7 @@ function Checkout({
   const savedBillRef = useRef(null);
   const amountRef = useRef(null);
 
-  // Savings and debt can change on another computer, so load them now
+  // The credit period can change on another computer, so load it now
   useEffect(() => {
     const controller = new AbortController();
     setLoadError("");
@@ -81,25 +79,20 @@ function Checkout({
 
   /* Amounts ---------------------------------------------------------- */
 
-  const maxSavingsCents = Math.min(toCents(customer?.creditBalance), billCents);
-  const savingsValue = useSavings ? parseMoney(savingsText) : null;
-  const savingsCents = toCents(savingsValue);
-  const toPayCents = billCents - savingsCents;
-
   const receivedValue = parseMoney(
-    receivedText ?? fromCents(toPayCents).toFixed(2)
+    receivedText ?? fromCents(billCents).toFixed(2)
   );
   const receivedCents = toCents(receivedValue);
   const partCents = toCents(parseMoney(partText));
 
   // Money kept for this bill. Change is given back, so it is never sent.
   let keptCents = 0;
-  if (toPayCents > 0 && mode === "FULL") keptCents = toPayCents;
-  if (toPayCents > 0 && mode === "PART") keptCents = partCents;
-  const unpaidCents = Math.max(0, toPayCents - keptCents);
+  if (billCents > 0 && mode === "FULL") keptCents = billCents;
+  if (billCents > 0 && mode === "PART") keptCents = partCents;
+  const unpaidCents = Math.max(0, billCents - keptCents);
   const changeCents =
-    toPayCents > 0 && mode === "FULL"
-      ? Math.max(0, receivedCents - toPayCents)
+    billCents > 0 && mode === "FULL"
+      ? Math.max(0, receivedCents - billCents)
       : 0;
 
   const today = getDayAfter(0);
@@ -107,23 +100,15 @@ function Checkout({
     dueDay || (customer ? getDayAfter(customer.creditPeriodDays) : "");
 
   const findProblem = () => {
-    if (useSavings) {
-      if (savingsValue == null || savingsCents <= 0) {
-        return "Enter the savings to use, or untick Use savings.";
-      }
-      if (savingsCents > maxSavingsCents) {
-        return `Savings cannot be more than ${formatCents(maxSavingsCents)}.`;
-      }
-    }
-    if (toPayCents > 0 && mode === "FULL") {
+    if (billCents > 0 && mode === "FULL") {
       if (receivedValue == null) return "Enter the money received.";
-      if (receivedCents < toPayCents) {
+      if (receivedCents < billCents) {
         return "The money received is less than the amount to pay. Choose Part payment to leave the rest unpaid.";
       }
     }
-    if (toPayCents > 0 && mode === "PART") {
+    if (billCents > 0 && mode === "PART") {
       if (partCents <= 0) return "Enter the amount paid now.";
-      if (partCents >= toPayCents) {
+      if (partCents >= billCents) {
         return "This pays the whole bill. Choose Pay in full.";
       }
     }
@@ -194,7 +179,6 @@ function Checkout({
         body = buildFinalizeBody({
           billId: savedBillRef.current.id,
           billCents,
-          savingsCents,
           keptCents,
           method,
           reference,
@@ -247,14 +231,6 @@ function Checkout({
         setError(err.message);
       }
     });
-
-  const handleUseSavings = (e) => {
-    setUseSavings(e.target.checked);
-    setSavingsText(
-      e.target.checked ? fromCents(maxSavingsCents).toFixed(2) : ""
-    );
-    setError("");
-  };
 
   const handleMode = (newMode) => {
     setMode(newMode);
@@ -319,40 +295,7 @@ function Checkout({
             </div>
           ) : (
             <fieldset className="checkout-fields" disabled={busy || unknown}>
-              {maxSavingsCents > 0 && (
-                <div className="checkout-row">
-                  <label className="checkout-choice">
-                    <input
-                      type="checkbox"
-                      checked={useSavings}
-                      onChange={handleUseSavings}
-                    />
-                    Use savings ({formatMoney(customer.creditBalance)} available)
-                  </label>
-                  {useSavings && (
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      className="billing-input checkout-amount"
-                      aria-label="Savings to use"
-                      value={savingsText}
-                      onChange={(e) => {
-                        setSavingsText(e.target.value);
-                        setError("");
-                      }}
-                    />
-                  )}
-                </div>
-              )}
-
-              {useSavings && (
-                <div className="checkout-row">
-                  <span>To pay</span>
-                  <strong>{formatCents(toPayCents)}</strong>
-                </div>
-              )}
-
-              {toPayCents > 0 && (
+              {billCents > 0 && (
                 <>
                   <div
                     className="checkout-modes"
@@ -383,7 +326,7 @@ function Checkout({
                         className="billing-input checkout-amount"
                         autoFocus
                         onFocus={(e) => e.target.select()}
-                        value={receivedText ?? fromCents(toPayCents).toFixed(2)}
+                        value={receivedText ?? fromCents(billCents).toFixed(2)}
                         onChange={(e) => {
                           setReceivedText(e.target.value);
                           setError("");

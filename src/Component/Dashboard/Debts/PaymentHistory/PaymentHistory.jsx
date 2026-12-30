@@ -22,7 +22,7 @@ const filterCustomers = createFilterOptions({ limit: MAX_MATCHES });
 const getCustomerLabel = (customer) => `${customer.name} - ${customer.telephone}`;
 
 // All payments, also the money paid at checkout. No total is shown, because
-// savings used and refunds are not in this list.
+// refunds are not in this list.
 function PaymentHistory() {
   const navigate = useNavigate();
   // The server has no limit, so the list starts with the last 30 days
@@ -137,7 +137,7 @@ function PaymentHistory() {
         </p>
       )}
       <p className="customers-hint">
-        Money paid at checkout is included. Savings used on a bill are not.
+        Money paid at checkout is included. Money given back is on the Returns page.
       </p>
 
       {problem ? (
@@ -209,8 +209,8 @@ function PaymentHistory() {
                     ))}
                     {payment.unallocatedCreditAmount > 0 && (
                       <div>
-                        {formatMoney(payment.unallocatedCreditAmount)} added to
-                        savings
+                        {formatMoney(payment.unallocatedCreditAmount)} more than
+                        the debt
                       </div>
                     )}
                   </td>

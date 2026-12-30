@@ -82,13 +82,12 @@ export const toDueDateIso = (day) =>
 export const buildFinalizeBody = ({
   billId,
   billCents,
-  savingsCents = 0,
   keptCents,
   method,
   reference = "",
   dueDay,
 }) => {
-  const unpaidCents = billCents - savingsCents - keptCents;
+  const unpaidCents = billCents - keptCents;
   const trimmedReference = reference.trim();
   return {
     id: billId,
@@ -96,7 +95,6 @@ export const buildFinalizeBody = ({
     ...(keptCents > 0 && { paymentMethod: method }),
     ...(keptCents > 0 &&
       trimmedReference && { paymentReference: trimmedReference }),
-    ...(savingsCents > 0 && { customerCreditAmount: fromCents(savingsCents) }),
     ...(unpaidCents > 0 && { isCredit: true, dueDate: toDueDateIso(dueDay) }),
   };
 };

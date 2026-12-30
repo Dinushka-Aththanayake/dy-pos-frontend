@@ -184,7 +184,6 @@ function Customers() {
                 <th>Type</th>
                 <th className="is-num">Debt</th>
                 <th className="is-num">Overdue</th>
-                <th className="is-num">Savings</th>
                 <th>Status</th>
                 <th>Action</th>
               </tr>
@@ -204,7 +203,6 @@ function Customers() {
                   >
                     {formatMoney(customer.overdueDebt)}
                   </td>
-                  <td className="is-num">{formatMoney(customer.creditBalance)}</td>
                   <td>{customer.isActive ? "Active" : "Inactive"}</td>
                   <td>
                     <div className="customers-row-actions">

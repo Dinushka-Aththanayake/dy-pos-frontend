@@ -5,13 +5,12 @@ import { BILL_STATUS_LABELS, PAYMENT_METHODS } from "./billHelpers";
 export const RECORD_LABELS = {
   BILL: "Bill",
   PAYMENT: "Payment",
-  CREDIT_APPLICATION: "Savings used",
   GOODS_RECEIVED: "Goods received",
   RETURN: "Return",
   WRITE_OFF: "Write-off",
 };
 
-// A type the backend adds later still gets a readable name: "Opening debt"
+// Any other type still gets a readable name, such as "Credit application"
 export const getRecordLabel = (type) => {
   if (RECORD_LABELS[type]) return RECORD_LABELS[type];
   const words = String(type ?? "").replace(/_/g, " ").toLowerCase();
@@ -46,17 +45,17 @@ export const getRecordText = ({ type, details }) => {
     );
   }
   if (details.unallocatedCreditAmount > 0) {
-    parts.push(`${formatMoney(details.unallocatedCreditAmount)} added to savings`);
+    parts.push(`${formatMoney(details.unallocatedCreditAmount)} more than the debt`);
   }
   if (type === "RETURN") {
     if (details.appliedToBillDebt > 0) {
       parts.push(`${formatMoney(details.appliedToBillDebt)} taken off the debt`);
     }
     if (details.creditAdded > 0) {
-      parts.push(`${formatMoney(details.creditAdded)} added to savings`);
+      parts.push(`${formatMoney(details.creditAdded)} not paid out in cash`);
     }
     if (details.cashRefunded > 0) {
-      parts.push(`${formatMoney(details.cashRefunded)} refunded in cash`);
+      parts.push(`${formatMoney(details.cashRefunded)} given back in cash`);
     }
   }
   parts.push(details.reason, details.notes);

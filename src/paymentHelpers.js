@@ -38,7 +38,7 @@ export const findPaymentDayProblem = (day) => {
 };
 
 // bills: null pays the oldest bills first, otherwise [{ billId, cents }].
-// Money above the debt would become savings, so the caller checks the limits.
+// The server also accepts money above the debt, so the caller checks the limits.
 export const buildPaymentBody = ({
   customerId,
   amountCents,

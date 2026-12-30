@@ -258,10 +258,6 @@ function CustomerDetails() {
             </dd>
           </div>
           <div>
-            <dt>Savings</dt>
-            <dd>{formatMoney(customer.creditBalance)}</dd>
-          </div>
-          <div>
             <dt>Credit Limit</dt>
             <dd>{hasLimit ? formatMoney(customer.creditLimit) : "No limit"}</dd>
           </div>
