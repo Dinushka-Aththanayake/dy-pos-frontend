@@ -1,5 +1,5 @@
 // reportHelpers.js - Loads the monthly report. Every figure comes from the
-// server; nothing here works out income, profit or debt.
+// server, except the net profit after payouts: the server's report has no payouts.
 import { useCallback, useEffect, useState } from "react";
 import { getJson } from "./posApi";
 import { fromCents, toCents } from "./billHelpers";
@@ -56,8 +56,9 @@ const LOSS_KEYS = [
   "totalRealizedLoss",
   "losses",
   "writeOffLoss",
+  "payouts",
 ];
-const PROFIT_KEYS = ["netRealizedProfit", "netProfit"];
+const PROFIT_KEYS = ["netRealizedProfit", "netProfit", "netProfitAfterPayouts"];
 
 // Colour class: income blue, debt and losses red, net profit green. Leave out
 // value for a column title.
@@ -101,18 +102,21 @@ const splitPayments = (payments, grossMoneyReceived) => {
   };
 };
 
+// Payments and payouts of exactly the report's period
+const buildPeriodPath = (path, period) =>
+  buildPath(path, {
+    afterDate: period.monthStart,
+    // beforeDate is inclusive, so stop just before the next month
+    beforeDate: new Date(
+      new Date(period.nextMonthStart).getTime() - 1
+    ).toISOString(),
+  });
+
 const loadSplit = async ({ period, summary }, signal) => {
   try {
-    const payments = await getJson(
-      buildPath("/payments/search", {
-        afterDate: period.monthStart,
-        // beforeDate is inclusive, so stop just before the next month
-        beforeDate: new Date(
-          new Date(period.nextMonthStart).getTime() - 1
-        ).toISOString(),
-      }),
-      { signal }
-    );
+    const payments = await getJson(buildPeriodPath("/payments/search", period), {
+      signal,
+    });
     if (!Array.isArray(payments)) throw new Error("The server sent no payment list.");
     return splitPayments(payments, summary.grossMoneyReceived);
   } catch (error) {
@@ -121,9 +125,33 @@ const loadSplit = async ({ period, summary }, signal) => {
   }
 };
 
+/* Payouts ----------------------------------------------------------- */
+
+// Every payout is a loss
+const loadPayouts = async ({ period, summary }, signal) => {
+  try {
+    const list = await getJson(buildPeriodPath("/payouts/search", period), {
+      signal,
+    });
+    if (!Array.isArray(list)) throw new Error("The server sent no payout list.");
+    const payouts = sumAmounts(list.map((payout) => payout.amount));
+    return {
+      amounts: {
+        payouts,
+        netProfitAfterPayouts: sumAmounts([summary.netRealizedProfit, -payouts]),
+      },
+      problem: "",
+    };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return { amounts: null, problem: `the payouts were not loaded. ${error.message}` };
+  }
+};
+
 /* Months ------------------------------------------------------------ */
 
-// split is null when a filter is used, because payments have no such filter
+// split and payouts are null when a filter is used, because payments and payouts
+// have no such filter
 export const loadMonth = async (year, month, { saleType, customerId }, signal) => {
   const report = await getJson(
     buildPath("/reports/monthly", { year, month, saleType, customerId }),
@@ -132,13 +160,17 @@ export const loadMonth = async (year, month, { saleType, customerId }, signal) =
   if (!report?.summary || !report.period) {
     throw new Error("The server sent no report.");
   }
-  const split = saleType || customerId ? null : await loadSplit(report, signal);
-  return { report, split };
+  if (saleType || customerId) return { report, split: null, payouts: null };
+  const [split, payouts] = await Promise.all([
+    loadSplit(report, signal),
+    loadPayouts(report, signal),
+  ]);
+  return { report, split, payouts };
 };
 
 const NO_FILTERS = {};
 
-// All months of a year up to now: { 1: { loading, error, report, split } }
+// All months of a year up to now: { 1: { loading, error, report, split, payouts } }
 export const useYearReport = (year) => {
   const [state, setState] = useState({ year, months: {} });
   const [reloadKey, setReloadKey] = useState(0);
@@ -205,7 +237,7 @@ export const useYearReport = (year) => {
   };
 };
 
-// One month with filters: { loading, error, report, split }
+// One month with filters: { loading, error, report, split, payouts }
 export const useMonthReport = (year, month, saleType, customerId) => {
   const [state, setState] = useState({ loading: true });
   const [reloadKey, setReloadKey] = useState(0);

@@ -1,9 +1,9 @@
-.employee-table1 th{
-    padding: 12px;
-    border-bottom: 1px solid #99ccff
+/* Payouts. The layout comes from Employee.css, the theme from App.css */
+.employee-table1 :is(th, td):nth-child(2) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 
-.employee-table1 td{
-    padding: 10px;
-    border-bottom: 1px solid #d0e1f9
+.employee-table1 td:nth-child(2) {
+    font-weight: 600;
 }

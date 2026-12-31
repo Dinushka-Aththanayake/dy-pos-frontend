@@ -1,0 +1,11 @@
+/* Same look as the bill links on the debt pages */
+.bill-link {
+  padding: 0 4px;
+  font: inherit;
+  font-weight: 600;
+  color: #3a6d97;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from "react";
 import "./Appoinment.css";
 import { useNavigate } from "react-router-dom";
-import { formatDateToISO } from "../../../utils";
+import { formatClockTime, formatDateToISO } from "../../../utils";
+import { toSriLankaDay } from "../../../billHelpers";
 import { CheckBox } from "@mui/icons-material";
 import { getJson, postJson } from "../../../posApi";
 import LoadError from "../LoadError/LoadError";
@@ -85,7 +86,7 @@ function Appointment() {
     if (selectedDate) {
       try {
         params.append("afterDate", formatDateToISO(selectedDate, "00:00"));
-        params.append("beforeDate", formatDateToISO(selectedDate, "23:59"));
+        params.append("beforeDate", formatDateToISO(selectedDate, "23:59:59.999"));
       } catch (error) {
         setFilteredAppointments([]);
         setLoadError(error.message);
@@ -163,10 +164,7 @@ function Appointment() {
   const displayedAppointment = selectedAppointment ?? sortedAppointments[0] ?? null;
 
   const formatDate = (datetime) => {
-    const dateObj = new Date(datetime);
-    const date = dateObj.toLocaleDateString();
-    const time = dateObj.toLocaleTimeString();
-    return { date, time };
+    return { date: toSriLankaDay(datetime), time: formatClockTime(datetime) };
   };
 
   const isClosed = (appointment) =>

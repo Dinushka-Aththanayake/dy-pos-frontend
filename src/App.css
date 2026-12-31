@@ -1,0 +1,358 @@
+/* ------------------------------------------------------------------
+   Shared theme of the older screens: History, Sales, Services, Salary,
+   Inventory, Products, Payouts, Attendance and Accounts.
+   Same look as Billing, Appointments and Job Cards, which keep their own
+   files. Selectors name the screens, because Vite loads every CSS file for
+   the whole app. "!important" is only used against inline styles.
+   ------------------------------------------------------------------ */
+:root {
+  --t-primary: #3a6d97;
+  --t-primary-hover: #305b80;
+  --t-primary-active: #284d6c;
+  --t-primary-tint: #e3f2fd;
+  --t-primary-tint-strong: #d3e7f8;
+  --t-navy: #003366;
+
+  --t-ink: #13233a;
+  --t-ink-muted: #4f6377;
+  --t-surface: #ffffff;
+  --t-surface-sunken: #f5f9fd;
+  --t-stripe: #fafcfe;
+  --t-border: #d6e4f0;
+  --t-border-input: #7896b3;
+  --t-focus: 0 0 0 3px rgba(58, 109, 151, 0.35);
+
+  --t-success-bg: #e6f4e7;
+  --t-success-ink: #23662a;
+  --t-success-border: #b9dcbc;
+  --t-alert-bg: #fbeaea;
+  --t-alert-ink: #9c2f2f;
+  --t-alert-border: #edc3c3;
+
+  --t-radius: 12px;
+  --t-radius-control: 8px;
+  --t-shadow: 0 1px 2px rgba(19, 35, 58, 0.06), 0 4px 14px rgba(19, 35, 58, 0.06);
+  --t-control-h: 44px;
+}
+
+/* Page -------------------------------------------------------------- */
+.sales-report-container,
+div:has(> .employee-layout),
+div:has(> .inventory-container),
+div:has(> .new-inventory-container),
+div:has(> .salary-main-container),
+div:has(> div > .salarycal-main-container) {
+  padding: 8px 0 24px !important;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--t-ink);
+  background: transparent !important;
+}
+
+.sales-report-container > h2,
+div:has(> .employee-layout) > h2,
+div:has(> .inventory-container) h2,
+div:has(> .new-inventory-container) > h2,
+div:has(> .salary-main-container) h2,
+div:has(> div > .salarycal-main-container) > h2,
+.container > .title1 {
+  margin: 0 0 16px !important;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--t-navy) !important;
+}
+
+.inventory-container {
+  background: transparent !important;
+}
+
+/* Title with a button on the right. The space keeps the button clear of the
+   floating bell and logout buttons. */
+div:has(+ .inventory-container),
+div:has(+ .salary-main-container) {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px !important;
+  padding: 0 110px 0 0 !important;
+  background: transparent !important;
+}
+
+div:has(+ .inventory-container) > h2,
+div:has(+ .salary-main-container) > h2 {
+  margin: 0 !important;
+}
+
+/* Panels ------------------------------------------------------------ */
+.sales-filter-section,
+.sales-report-container .summary,
+.sales-report-container:not(:has(> h2)),
+.employee-layout > .table-section,
+.form-section,
+.part1,
+.form-section-inventory,
+.new-inventory-container,
+.salary-records-container,
+.salarycal-main-container > div,
+.othours-calculator > div,
+.container {
+  min-width: 0;
+  padding: 16px !important;
+  background: var(--t-surface) !important;
+  border: 1px solid var(--t-border) !important;
+  border-radius: var(--t-radius) !important;
+  box-shadow: var(--t-shadow) !important;
+}
+
+/* Tables ------------------------------------------------------------ */
+/* The box around each table */
+.sales-report-container div:has(> .sales-table),
+.employee-layout div:has(> table),
+.part1 > .table-section,
+.salary-table,
+.new-inventory-fieldset {
+  min-width: 0;
+  margin-top: 0 !important;
+  overflow-x: auto;
+  background: var(--t-surface) !important;
+  border: 1px solid var(--t-border) !important;
+  border-radius: var(--t-radius-control) !important;
+  box-shadow: none !important;
+}
+
+:is(
+  .sales-report-container .sales-table,
+  .employee-table,
+  .employee-table1,
+  .inventory-table,
+  .inventory-table1,
+  .salary-table > table
+) {
+  width: 100%;
+  margin: 0;
+  font-family: inherit !important;
+  font-size: 14px;
+  color: var(--t-ink) !important;
+  background: var(--t-surface);
+  border-collapse: collapse;
+
+  & tr {
+    border: 0 !important;
+  }
+
+  & :is(th, td) {
+    padding: 8px !important;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--t-border) !important;
+  }
+
+  & th {
+    height: 40px;
+    font-size: 13px !important;
+    font-weight: 600;
+    color: var(--t-ink-muted);
+    background: var(--t-surface-sunken);
+    white-space: nowrap;
+  }
+
+  /* The cells carry the colours, so they cover the inline row colours */
+  & tbody td {
+    background: var(--t-surface);
+    transition: background-color 120ms ease-out;
+  }
+
+  & tbody tr:nth-child(even) td {
+    background: var(--t-stripe);
+  }
+
+  & tbody tr:hover td {
+    background: var(--t-primary-tint);
+  }
+
+  & tbody tr:last-child td {
+    border-bottom: 0 !important;
+  }
+
+  /* "No records" and error lines */
+  & tbody td[colspan] {
+    padding: 24px 16px !important;
+    color: var(--t-ink-muted);
+    background: var(--t-surface);
+  }
+}
+
+/* Inputs ------------------------------------------------------------ */
+:is(
+  .sales-report-container :is(.searchbar, .date-picker, .employee-selector),
+  .employee-layout :is(.filter-input, .inout-input),
+  .inventory-content .search-input1,
+  .form-group11 input,
+  .form-group11 select,
+  .inventory-table .newinventory-input,
+  .salary-search-section :is(.salary-search-byname, .from-date, .to-date),
+  .salarycal-main-container :is(input, select),
+  .othours-calculator input,
+  .container :is(.search-input, .input1)
+) {
+  min-width: 0;
+  height: auto;
+  min-height: var(--t-control-h);
+  margin: 0;
+  padding: 0 12px !important;
+  font: inherit;
+  font-size: 16px;
+  color: var(--t-ink);
+  background: var(--t-surface) !important;
+  border: 1px solid var(--t-border-input) !important;
+  border-radius: var(--t-radius-control) !important;
+  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+
+  &::placeholder {
+    color: #66778a;
+  }
+
+  &:hover {
+    border-color: var(--t-primary) !important;
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--t-primary) !important;
+    box-shadow: var(--t-focus);
+  }
+
+  /* Values that cannot be typed */
+  &:is(input):read-only,
+  &:disabled {
+    color: var(--t-ink-muted);
+    background: #eef3f8 !important;
+  }
+}
+
+/* Field labels */
+.form-group11 label,
+.inventory-form .form-group2 > label,
+.salarycal-main-container label,
+.othours-calculator label,
+.container .label {
+  display: block;
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--t-ink-muted);
+}
+
+/* Buttons ----------------------------------------------------------- */
+/* The colours come from --btn-*, so each kind only sets those */
+:is(
+  .sales-report-container button:not(.bill-link),
+  .employee-layout button,
+  div:has(+ .inventory-container) > button,
+  .inventory-content button:not(.MuiButtonBase-root),
+  .inventory-button-group button,
+  div:has(+ .salary-main-container) > button,
+  .salary-main-container button,
+  .salarycal-main-container button,
+  .othours-calculator button,
+  .container button
+) {
+  --btn-ink: #fff;
+  --btn-bg: var(--t-primary);
+  --btn-border: var(--t-primary);
+  --btn-hover-bg: var(--t-primary-hover);
+  --btn-hover-border: var(--t-primary-hover);
+  --btn-active-bg: var(--t-primary-active);
+  --btn-ring: var(--t-primary);
+
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  min-height: var(--t-control-h);
+  margin: 0;
+  padding: 0 24px !important;
+  font: inherit;
+  font-size: 15px !important;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--btn-ink) !important;
+  background: var(--btn-bg) !important;
+  border: 1px solid var(--btn-border) !important;
+  border-radius: var(--t-radius-control) !important;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out,
+    box-shadow 120ms ease-out, transform 80ms ease-out;
+
+  &:hover:not(:disabled) {
+    opacity: 1;
+    background: var(--btn-hover-bg) !important;
+    border-color: var(--btn-hover-border) !important;
+  }
+
+  &:active:not(:disabled) {
+    background: var(--btn-active-bg) !important;
+    transform: translateY(1px);
+  }
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--t-surface), 0 0 0 4px var(--btn-ring);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  /* Second choice, buttons in tables and "Try again" */
+  &:is(
+    .see-more-button,
+    .inventory-edit-cancel,
+    .add-btn3,
+    .btn-salary-calculator > :first-child,
+    .account-btn-group .edit-button + .edit-button,
+    td button,
+    [role="alert"] button
+  ) {
+    --btn-ink: var(--t-primary);
+    --btn-bg: var(--t-surface);
+    --btn-border: var(--t-border-input);
+    --btn-hover-bg: var(--t-primary-tint);
+    --btn-hover-border: var(--t-primary);
+    --btn-active-bg: var(--t-primary-tint-strong);
+  }
+
+  &:is(td button, [role="alert"] button) {
+    min-height: 36px;
+    padding: 0 12px !important;
+    font-size: 14px !important;
+  }
+
+  /* Cancel */
+  &:is(.cancel-btn3, .cancel-button, .btn-salary-calculator > :nth-child(2)) {
+    --btn-ink: var(--t-alert-ink);
+    --btn-bg: var(--t-surface);
+    --btn-border: var(--t-alert-border);
+    --btn-hover-bg: var(--t-alert-bg);
+    --btn-hover-border: var(--t-alert-ink);
+    --btn-active-bg: #f6d9d9;
+    --btn-ring: var(--t-alert-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.sales-report-container, .employee-layout, .inventory-container,
+    .new-inventory-container, .salary-main-container, .salarycal-main-container,
+    .othours-calculator, .container) :is(button, input, select, td) {
+    transition: none;
+  }
+}

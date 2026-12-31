@@ -217,7 +217,9 @@ function BillView() {
           <div>
             <strong>Date:</strong>{" "}
             {bill.finalized
-              ? new Date(bill.finalized).toLocaleString("en-GB")
+              ? new Date(bill.finalized).toLocaleString("en-GB", {
+                  timeZone: "Asia/Colombo",
+                })
               : "N/A"}
           </div>
         </div>

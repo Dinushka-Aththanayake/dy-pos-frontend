@@ -1,61 +1,98 @@
-/* SalesReport.css */
-.sales-report-container {
-    font-family: Arial, sans-serif;
-    background-color: #f0f8ff;
-    padding: 30px;
-    border-radius: 8px;
-  }
-  
-  .sales-filter-section {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 20px;
-  }
-  
-  .date-picker, .branch-dropdown, .searchbutton, .print-button {
-    padding: 8px;
-    border: 1px solid #87ceeb;
-    border-radius: 4px;
-  }
+/* Sales, Services and Bill History. Colours, tables, inputs and buttons come
+   from App.css. The two plain .sales-table rules are also used by Hold Bills. */
+.sales-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+}
 
-  .searchbar{
-    padding: 8px;
-    border: 1px solid #87ceeb;
-    border-radius: 4px;
-    width: 100%;
+.sales-table td {
+  padding: 10px;
+  border-bottom: 1px solid #d0e1f9;
+  font-size: 13px;
+}
+
+.sales-table th {
+  padding: 12px;
+  border-bottom: 1px solid #99ccff;
+  font-size: 14px;
+}
+
+.sales-report-container {
+  min-width: 0;
+}
+
+.sales-report-container .sales-table td {
+  font-size: 14px !important;
+}
+
+.sales-filter-section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sales-filter-section .searchbar {
+  flex: 2 1 160px;
+}
+
+.sales-filter-section .employee-selector {
+  flex: 2 1 160px;
+  width: auto !important;
+}
+
+.sales-filter-section .date-picker {
+  flex: 1 1 140px;
+}
+
+/* Totals beside the table */
+.sales-report-container .summary {
+  align-self: flex-start;
+  min-width: 170px;
+  max-height: none !important;
+}
+
+.sales-report-container .summary p {
+  margin: 0 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--t-ink-muted);
+}
+
+/* The amounts */
+.sales-report-container .summary p:nth-of-type(even) {
+  margin-bottom: 12px !important;
+  font-size: 20px !important;
+  color: var(--t-ink) !important;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sales-report-container .summary button {
+  float: none !important;
+  width: 100%;
+}
+
+/* Prices, quantity and profit on the Sales page */
+.sales-report-container:has(.summary):not(:has(.employee-selector))
+  .sales-table
+  :is(th, td):nth-child(n + 6):nth-child(-n + 10) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The date stays on one line, so long column titles may break */
+.sales-report-container:has(.summary):not(:has(.employee-selector)) .sales-table th {
+  white-space: normal;
+}
+
+.sales-report-container > div > div > .sales-table td:last-child:not([colspan]) {
+  white-space: nowrap;
+}
+
+@media print {
+  .sales-report-container div:has(> .sales-table) {
+    overflow: visible !important;
   }
-  
-  .sales-table {
-    width: 100%;
-    border-collapse: collapse;
-    background: white;
-  }
-  
-  .sales-table td {
-    padding: 10px;
-    border-bottom: 1px solid #d0e1f9;
-    font-size: 13px;
-  }
-  
-  .sales-table th {
-     padding: 12px;
-    border-bottom: 1px solid #99ccff;
-    font-size: 14px;
-  }
-  
-  .summary {
-    margin-top: 20px;
-    font-weight: bold;
-  }
-  
-  .print-button2 {
-    background-color: #1964a2;
-    color: white;
-    cursor: pointer;
-    float: right;
-  }
-  
-  .print-button2:hover {
-    background-color: #5a9bd4;
-  }
-  
+}

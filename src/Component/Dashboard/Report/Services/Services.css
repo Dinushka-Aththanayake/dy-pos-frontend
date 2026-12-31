@@ -1,8 +1,7 @@
-.employee-selector {
-  padding: 10px;
-  border: 1px solid #90caf9;
-  border-radius: 5px;
-  padding-right: 15px;
+/* Services. The layout comes from Sales.css, the theme from App.css */
+.sales-report-container:has(.employee-selector) .sales-table :is(th, td):nth-child(4) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 @media print {

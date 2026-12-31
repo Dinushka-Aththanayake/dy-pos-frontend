@@ -104,7 +104,7 @@
   margin-bottom: var(--jc-space-4);
 }
 
-.jc-filters .jc-input--plate {
+.jc-filters .jc-input--text {
   flex: 1 1 100%;
 }
 
@@ -117,7 +117,7 @@
 }
 
 @container jclist (min-width: 640px) {
-  .jc-filters .jc-input--plate {
+  .jc-filters .jc-input--text {
     flex: 2 1 200px;
   }
 }

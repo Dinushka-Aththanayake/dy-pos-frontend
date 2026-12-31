@@ -66,6 +66,12 @@ const GOODS_GROUP = {
   figures: [["goodsReceivedValue", "Value of goods received"]],
 };
 
+const PAYOUT_FIGURES = [
+  ["netRealizedProfit", "Net profit"],
+  ["payouts", "Payouts"],
+  ["netProfitAfterPayouts", "Net profit after payouts", true],
+];
+
 const CUSTOMER_COLUMNS = [
   ["totalSales", "Total income"],
   ["returnsAmount", "Returns"],
@@ -173,7 +179,7 @@ function ReportTable({ rows, getKey, firstColumns, quantities = [], amounts, emp
 function MonthDetails({ year, month, onBack }) {
   const [saleType, setSaleType] = useState("");
   const [customerId, setCustomerId] = useState("");
-  const { loading, error, report, split, reload } = useMonthReport(
+  const { loading, error, report, split, payouts, reload } = useMonthReport(
     year,
     month,
     saleType,
@@ -194,6 +200,25 @@ function MonthDetails({ year, month, onBack }) {
               <Figures source={summary} figures={figures} />
             </section>
           ))}
+          <section className="customers-panel" aria-label="Payouts">
+            <h3>Payouts</h3>
+            <span className="customers-hint">
+              Every payout made in this month is counted as a loss.
+            </span>
+            {payouts?.amounts ? (
+              <Figures
+                source={{ ...summary, ...payouts.amounts }}
+                figures={PAYOUT_FIGURES}
+              />
+            ) : (
+              <p className="customers-hint">
+                Not available
+                {payouts
+                  ? `, because ${payouts.problem}`
+                  : " when a sale type or a customer is chosen."}
+              </p>
+            )}
+          </section>
           <section className="customers-panel" aria-label="Money received by method">
             <h3>Money received by method</h3>
             {split?.amounts ? (

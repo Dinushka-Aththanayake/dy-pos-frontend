@@ -12,8 +12,11 @@ function MonthlyNotes({ showUtcNote, children }) {
       </li>
       <li>
         Profit already paid is the profit in the money customers have paid. Net
-        profit is that, less the loss from write-offs. Salaries and payouts are not
-        taken off.
+        profit is that, less the loss from write-offs. Salaries are not taken off.
+      </li>
+      <li>
+        Net profit after payouts is the net profit less every payout of the month. A
+        salary or an advance given as a payout is also taken off there.
       </li>
       <li>
         Extra money given back for goods received is not recorded by the server, so

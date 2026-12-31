@@ -1,103 +1,57 @@
-.history-container {
-    background-color: #f0f8ff;
-    min-height: 100vh;
-    padding: 20px;
-    font-family: Arial, sans-serif;
-  }
-  
-  .history-content {
-    display: flex;
-    justify-content: space-between;
-    gap: 15px;
-  }
-  
-  .history-table-section {
-    width: 50%;
-    background: white;
-    padding: 20px;
-    border-radius: 8px;
-    box-shadow: 0px 4px 6px rgba(0, 0, 0, 0.1);
-  }
-  
-  .history-filter {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 10px;
-  }
-  
-  .history-input {
-    padding: 8px;
-    width: 100%;
-    border: 1px solid #b0c4de;
-    border-radius: 4px;
-  }
-  
-  .searchbutton {
-    padding: 8px 12px;
-    background-color: #4682b4;
-    color: white;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-  }
+/* Bill history. The layout comes from Sales.css, the theme from App.css */
+.history-overdue {
+  display: block;
+  font-weight: 700;
+  color: #c62828;
+}
 
-  .searchbutton:hover{
-    opacity:0.85;
-  }
-  
-  .history-table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  
-  .history-table th, .history-table td {
-    border: 1px solid #b0c4de;
-    padding: 10px;
-    text-align: left;
-  }
-  .history-table th{
-    background-color: #79abd4;
-    
-  }
-  
-  .history-details-section {
-    width: 45%;
-    background: white;
-    padding: 20px;
-    border-radius: 8px;
-    box-shadow: 0px 4px 6px rgba(0, 0, 0, 0.1);
-  }
-  
-  .history-details p {
-    font-size: 16px;
-    margin: 5px 0;
-  }
-  
-  .history-job-details {
-    margin-top: 15px;
-  }
-  
-  .job-table-history {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  
-  .job-table-history th, .job-table-history td {
-    border: 1px solid #b0c4de;
-    padding: 10px;
-    text-align: left;
-  }
-  
-  .job-table-history th {
-    background-color: #79abd4;
-  }
-  
-  .history-search-btn:hover {
-    background-color: #5a9bd5;
-  }
+/* Total, paid and remaining */
+.sales-report-container > div > .sales-table :is(th, td):is(:nth-child(5), :nth-child(6), :nth-child(7)) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 
-  .history-overdue {
-    display: block;
-    font-weight: 700;
-    color: #c62828;
-  }
+.sales-report-container > div > .sales-table td:nth-child(2) {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The dates stay on one line, so long column titles may break */
+.sales-report-container > div > .sales-table th {
+  white-space: normal;
+}
+
+.sales-report-container > div > .sales-table td:is(:nth-child(8), :nth-child(10)) {
+  white-space: nowrap;
+}
+
+/* The total of a search is on the title line, so the table keeps its width.
+   The right space keeps it clear of the floating bell and logout buttons. */
+div:has(> .sales-report-container + .sales-report-container) {
+  position: relative;
+}
+
+.sales-report-container:not(:has(> h2)) {
+  position: absolute;
+  top: 0;
+  right: 110px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 16px !important;
+}
+
+.sales-report-container:not(:has(> h2)) p {
+  margin: 0;
+}
+
+.sales-report-container:not(:has(> h2)) p:first-child {
+  font-size: 13px;
+  color: var(--t-ink-muted);
+}
+
+.sales-report-container:not(:has(> h2)) p:last-child {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

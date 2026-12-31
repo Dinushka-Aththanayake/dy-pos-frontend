@@ -34,6 +34,8 @@ const OTHER_COLUMNS = [
   { key: "outstandingCustomerDebts", label: "Debt at month end", isBalance: true },
   { key: "writtenOffDebtAmount", label: "Written off" },
   { key: "netRealizedProfit", label: "Net profit" },
+  { key: "payouts", label: "Payouts", isPayout: true },
+  { key: "netProfitAfterPayouts", label: "Net profit after payouts", isPayout: true },
 ];
 const GROUPS = [
   ["Sales, also not yet paid", SALES_COLUMNS],
@@ -48,7 +50,7 @@ const getCellClass = (column, value) =>
   [
     "is-num",
     column.isStart && "is-start",
-    /^(totalSales|totalMoneyReceived|netRealizedProfit)$/.test(column.key) && "is-name",
+    /^(totalSales|totalMoneyReceived|netRealizedProfit|netProfitAfterPayouts)$/.test(column.key) && "is-name",
     value < 0 && "is-minus",
     getToneClass(column.key, value),
   ]
@@ -56,8 +58,11 @@ const getCellClass = (column, value) =>
     .join(" ");
 
 // undefined means not available
-const getValue = (column, { report, split }) =>
-  column.method ? split?.amounts?.[column.method] : report.summary[column.key];
+const getValue = (column, { report, split, payouts }) => {
+  if (column.method) return split?.amounts?.[column.method];
+  if (column.isPayout) return payouts?.amounts?.[column.key];
+  return report.summary[column.key];
+};
 
 // One row per month of a year. A month opens with all its details.
 function Monthly() {
@@ -88,6 +93,7 @@ function Monthly() {
   const isLoading = shownMonths.some((month) => months[month].loading);
   const failedCount = shownMonths.filter((month) => months[month].error).length;
   const splitProblems = shownMonths.filter((month) => months[month].split?.problem);
+  const payoutProblems = shownMonths.filter((month) => months[month].payouts?.problem);
 
   const renderTotal = (column) => {
     const values = loaded.map((month) => getValue(column, month));
@@ -226,6 +232,12 @@ function Monthly() {
           <li key={month}>
             {MONTH_NAMES[month - 1]}: cash, cheque, card, bank transfer and other are
             not available, because {months[month].split.problem}.
+          </li>
+        ))}
+        {payoutProblems.map((month) => (
+          <li key={`payouts-${month}`}>
+            {MONTH_NAMES[month - 1]}: payouts and net profit after payouts are not
+            available, because {months[month].payouts.problem}
           </li>
         ))}
       </MonthlyNotes>

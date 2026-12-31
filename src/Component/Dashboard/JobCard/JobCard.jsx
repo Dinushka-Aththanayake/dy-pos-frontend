@@ -2,7 +2,8 @@ import "./JobCard.css";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect, useMemo } from "react";
 import { div, s } from "framer-motion/client";
-import { formatDateToISO } from "../../../utils";
+import { formatClockTime, formatDateToISO } from "../../../utils";
+import { toSriLankaDay } from "../../../billHelpers";
 import { getJson } from "../../../posApi";
 import LoadError from "../LoadError/LoadError";
 
@@ -21,32 +22,45 @@ function JobCard() {
   const [selectedJobCard, setSelectedJobCard] = useState(null);
   const [loadError, setLoadError] = useState("");
 
+  const [loading, setLoading] = useState(true);
+
+  const [searchName, setSearchName] = useState("");
   const [searchNumPlate, setSearchNumPlate] = useState("");
   const [createdAfter, setCreatedAfter] = useState("");
   const [createdBefore, setCreatedBefore] = useState("");
 
   const formatDate = (datetime) => {
     if (!datetime) return { date: "", time: "" };
-    const dateObj = new Date(datetime);
     return {
-      date: dateObj.toLocaleDateString(),
-      time: dateObj.toLocaleTimeString([], {
+      date: toSriLankaDay(datetime),
+      time: formatClockTime(datetime, {
         hour: "2-digit",
         minute: "2-digit",
       }),
     };
   };
 
-  const fetchJobCards = async (params = {}) => {
+  // The server only finds a full name, so parts of a name are matched here. It
+  // sends every job card of the other filters, so none is missed.
+  const fetchJobCards = async (params = {}, name = "") => {
+    const words = name.toLowerCase().split(/\s+/).filter(Boolean);
     setLoadError("");
+    setLoading(true);
     try {
       const data = await getJson(
         `/jobCards/search?${new URLSearchParams(params).toString()}`
       );
-      setJobCards(Array.isArray(data) ? data : []);
+      setJobCards(
+        (Array.isArray(data) ? data : []).filter((card) => {
+          const customerName = (card.customerName || "").toLowerCase();
+          return words.every((word) => customerName.includes(word));
+        })
+      );
     } catch (error) {
       setJobCards([]);
       setLoadError(`Job cards not loaded: ${error.message}`);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -55,19 +69,21 @@ function JobCard() {
   }, []);
 
   const handleSearch = () => {
+    // The card picked before may not be in the new list
+    setSelectedJobCard(null);
     const params = {};
     if (searchNumPlate) params.numPlate = searchNumPlate;
     try {
       if (createdAfter)
         params.createdAfter = formatDateToISO(createdAfter, "00:00");
       if (createdBefore)
-        params.createdBefore = formatDateToISO(createdBefore, "23:59");
+        params.createdBefore = formatDateToISO(createdBefore, "23:59:59.999");
     } catch (error) {
       setJobCards([]);
       setLoadError(error.message);
       return;
     }
-    fetchJobCards(params);
+    fetchJobCards(params, searchName);
   };
 
   // Until the user clicks a row, show the most recently created job card.
@@ -104,7 +120,15 @@ function JobCard() {
             <div className="jc-filters">
               <input
                 type="text"
-                className="jc-input jc-input--plate"
+                className="jc-input jc-input--text"
+                aria-label="Search by Customer Name"
+                placeholder="Search by Customer Name..."
+                value={searchName}
+                onChange={(e) => setSearchName(e.target.value)}
+              />
+              <input
+                type="text"
+                className="jc-input jc-input--text"
                 aria-label="Search by Number Plate"
                 placeholder="Search by Number Plate..."
                 value={searchNumPlate}
@@ -150,6 +174,13 @@ function JobCard() {
                   <tr>
                     <td colSpan={5} style={{ textAlign: "center" }}>
                       <LoadError message={loadError} onRetry={handleSearch} />
+                    </td>
+                  </tr>
+                )}
+                {!loadError && !loading && jobCards.length === 0 && (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: "center" }}>
+                      No job cards found.
                     </td>
                   </tr>
                 )}

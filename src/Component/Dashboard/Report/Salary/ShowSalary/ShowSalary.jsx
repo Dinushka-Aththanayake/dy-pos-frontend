@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { toSriLankaDay } from "../../../../../billHelpers";
 
 function ShowSalary() {
   const location = useLocation();
@@ -39,8 +40,11 @@ function ShowSalary() {
     parseFloat(deduction);
 
   const createdDate = new Date(created);
-  const month = createdDate.toLocaleString("default", { month: "long" });
-  const year = createdDate.getFullYear();
+  const month = createdDate.toLocaleString("default", {
+    month: "long",
+    timeZone: "Asia/Colombo",
+  });
+  const year = toSriLankaDay(created).slice(0, 4);
 
   return (
     <div style={{ padding: "30px", fontFamily: "Arial, sans-serif" }}>

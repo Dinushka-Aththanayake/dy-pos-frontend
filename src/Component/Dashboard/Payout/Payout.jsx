@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import "./Payout.css";
-import { formatDateToISO } from "../../../utils";
+import { formatDateToISO, formatDateToLocalString } from "../../../utils";
 import { getJson, postJson } from "../../../posApi";
 import { useEmployees } from "../../../useEmployees";
 import LoadError from "../LoadError/LoadError";
@@ -37,7 +37,7 @@ function Payout() {
       if (filters.beforeDate)
         params.append(
           "beforeDate",
-          formatDateToISO(filters.beforeDate, "23:59")
+          formatDateToISO(filters.beforeDate, "23:59:59.999")
         );
       if (filters.afterDate)
         params.append("afterDate", formatDateToISO(filters.afterDate, "00:00"));
@@ -56,6 +56,16 @@ function Payout() {
   }, []);
 
   const handleCreatePayout = async () => {
+    // The monthly report takes payouts off the profit, so a negative one would
+    // raise it. The server does not check this.
+    if (payout.amount !== "" && payout.amount <= 0) {
+      await showDialog({
+        type: "error",
+        title: "Payout Not Saved",
+        message: "The amount must be more than 0.",
+      });
+      return;
+    }
     if (!payout.collectedEmployeeId || !payout.amount || !payout.description) {
       await showDialog({
         type: "error",
@@ -157,7 +167,7 @@ function Payout() {
                 )}
                 {fetchedPayouts.map((payout, index) => (
                   <tr key={index}>
-                    <td>{new Date(payout.date).toLocaleString()}</td>
+                    <td>{formatDateToLocalString(new Date(payout.date))}</td>
                     <td>{payout.amount}</td>
                     <td>{payout.description}</td>
                     <td>{payout.collectedEmployee?.firstName || "-"}</td>

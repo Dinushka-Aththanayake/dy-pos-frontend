@@ -96,7 +96,7 @@ function History() {
       }
 
       if (searchParams.finalizedBefore) {
-        params.append("finalizedBefore", formatDateToISO(searchParams.finalizedBefore, "23:59"));
+        params.append("finalizedBefore", formatDateToISO(searchParams.finalizedBefore, "23:59:59.999"));
       }
 
       const data = await getJson(`/bills/search?${params.toString()}`);
@@ -244,7 +244,7 @@ function History() {
                       </td>
                       <td>
                         {bill.finalized
-                          ? new Date(bill.finalized).toLocaleDateString()
+                          ? toSriLankaDay(bill.finalized)
                           : "-"}
                       </td>
                       <td>

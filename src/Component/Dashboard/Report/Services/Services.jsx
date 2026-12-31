@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import "./Services.css";
 import {
   formatDateToISO,
@@ -7,7 +7,16 @@ import {
 } from "../../../../utils";
 import { getJson } from "../../../../posApi";
 import { useEmployees } from "../../../../useEmployees";
+import { buildPath, useUrlFilters } from "../../../../paymentHelpers";
 import LoadError from "../../LoadError/LoadError";
+import BillLink from "../BillLink/BillLink";
+
+const NO_FILTERS = {
+  selectedEmployee: "",
+  startDate: "",
+  endDate: "",
+  jobReference: "",
+};
 
 function Services() {
   const {
@@ -18,14 +27,20 @@ function Services() {
   const [loadError, setLoadError] = useState("");
   const [jobs, setJobs] = useState([]);
   const [filteredJobs, setFilteredJobs] = useState([]);
-  const [selectedEmployee, setSelectedEmployee] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [jobReference, setJobReference] = useState("");
+  // The bill id of each job card. null while loading or when it failed.
+  const [billIds, setBillIds] = useState(null);
+  const [billsError, setBillsError] = useState("");
+  const lastSearchRef = useRef(0);
+  // Kept in the address, so Back from a bill shows the same list
+  const [
+    { selectedEmployee, startDate, endDate, jobReference },
+    setFilter,
+  ] = useUrlFilters(NO_FILTERS);
 
   // Fetch all jobs initially
   useEffect(() => {
-    fetchJobs(); // call the fetch function without filters
+    handleSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- later only by Search
   }, []);
 
   const fetchJobs = async (filters = {}) => {
@@ -42,13 +57,35 @@ function Services() {
     setFilteredJobs(jobList);
   };
 
+  // The server sends no bill with a service, but its job card has one
+  const fetchBillIds = async ({ completedAfter, completedBefore }) => {
+    const search = ++lastSearchRef.current;
+    setBillIds(null);
+    setBillsError("");
+    let ids = null;
+    let problem = "";
+    try {
+      const jobCards = await getJson(
+        buildPath("/jobCards/search", { completedAfter, completedBefore })
+      );
+      if (!Array.isArray(jobCards)) throw new Error("The server sent no list.");
+      ids = new Map(jobCards.map((jobCard) => [jobCard.id, jobCard.bill?.id]));
+    } catch (error) {
+      problem = `Bill numbers not loaded: ${error.message}`;
+    }
+    // A newer search has its own bill numbers
+    if (search !== lastSearchRef.current) return;
+    setBillIds(ids);
+    setBillsError(problem);
+  };
+
   const handleSearch = () => {
     const filters = {};
     if (selectedEmployee) filters.employeeId = selectedEmployee;
     try {
       if (startDate)
         filters.completedAfter = formatDateToISO(startDate, "00:00");
-      if (endDate) filters.completedBefore = formatDateToISO(endDate, "23:59");
+      if (endDate) filters.completedBefore = formatDateToISO(endDate, "23:59:59.999");
     } catch (error) {
       setFilteredJobs([]);
       setLoadError(error.message);
@@ -56,6 +93,7 @@ function Services() {
     }
     if (jobReference) filters.id = jobReference;
     fetchJobs(filters); // fetch jobs with query filters
+    fetchBillIds(filters);
   };
 
   const totalPrice = filteredJobs.reduce(
@@ -78,7 +116,7 @@ function Services() {
             style={{ width: "100%" }}
             className="employee-selector"
             value={selectedEmployee}
-            onChange={(e) => setSelectedEmployee(e.target.value)}
+            onChange={(e) => setFilter("selectedEmployee", e.target.value)}
           >
             <option value="">All</option>
             {employee.map((emp) => (
@@ -92,19 +130,19 @@ function Services() {
             className="date-picker"
             placeholder="Job Reference"
             value={jobReference}
-            onChange={(e) => setJobReference(e.target.value)}
+            onChange={(e) => setFilter("jobReference", e.target.value)}
           />
           <input
             type="date"
             className="date-picker"
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
+            onChange={(e) => setFilter("startDate", e.target.value)}
           />
           <input
             type="date"
             className="date-picker"
             value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
+            onChange={(e) => setFilter("endDate", e.target.value)}
           />
           <button
             className="searchbutton"
@@ -121,6 +159,7 @@ function Services() {
         {employeesError && (
           <LoadError message={employeesError} onRetry={loadEmployees} />
         )}
+        {billsError && <LoadError message={billsError} onRetry={handleSearch} />}
 
         <div style={{ display: "flex", gap: "15px" }}>
           <div
@@ -147,6 +186,7 @@ function Services() {
               <thead style={{ backgroundColor: "#cce5ff", textAlign: "left" }}>
                 <tr>
                   <th>Ref</th>
+                  <th>Bill</th>
                   <th>Title</th>
                   <th>Price</th>
                   <th>Employee</th>
@@ -159,7 +199,7 @@ function Services() {
               <tbody>
                 {filteredJobs.length === 0 ? (
                   <tr>
-                    <td colSpan="8" style={{ textAlign: "center" }}>
+                    <td colSpan="9" style={{ textAlign: "center" }}>
                       {loadError ? (
                         <LoadError message={loadError} onRetry={handleSearch} />
                       ) : (
@@ -173,6 +213,15 @@ function Services() {
                     return (
                       <tr key={job.id}>
                         <td>{job.id || "-"}</td>
+                        <td>
+                          {billIds ? (
+                            <BillLink billId={billIds.get(job.jobCard?.id)} />
+                          ) : billsError ? (
+                            "N/A"
+                          ) : (
+                            "..."
+                          )}
+                        </td>
                         <td>{job.title || "-"}</td>
                         <td>{(job.charge || 0).toFixed(2)}</td>
                         <td>{job.employee.firstName || "-"}</td>

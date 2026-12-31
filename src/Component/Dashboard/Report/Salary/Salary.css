@@ -1,75 +1,87 @@
-.salary-main-container{
+/* Salary history and salary calculator. Colours, table, inputs and buttons come
+   from App.css */
+.salary-search-section {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.salary-search-section .salary-search-byname {
+    flex: 2 1 200px;
+}
+
+.salary-search-section :is(.from-date, .to-date) {
+    flex: 1 1 140px;
+}
+
+.salary-table td {
+    font-size: 14px !important;
+}
+
+/* Hours, rates and amounts */
+.salary-table :is(th, td):nth-child(n + 3):nth-child(-n + 10) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The date stays on one line, so long column titles may break */
+.salary-main-container .salary-table th {
+    white-space: normal;
+}
+
+.salary-table td:first-child:not([colspan]) {
+    white-space: nowrap;
+}
+
+/* Calculator */
+div:has(> .salarycal-main-container) {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px !important;
+}
+
+.salarycal-main-container,
+.othours-calculator {
+    flex: 1 1 320px !important;
+    min-width: 0;
+    padding: 0 !important;
+}
+
+.salarycal-main-container > div {
     width: 100%;
-    padding: 15px;
-    background-color: #f0f8ff;
 }
 
-.salary-records-container{
-    padding: 10px;
-    border: none;
-    box-shadow: 5px 5px 5px rgba(0, 0, 0, 0.2);
-    border-radius: 15px;
+.salarycal-main-container :is(input, select),
+.othours-calculator input {
+    margin-bottom: 12px !important;
 }
 
-.salary-search-section{
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap:10px
+.btn-salary-calculator {
+    gap: 12px !important;
+    margin-top: 8px;
 }
 
-
-.salary-search-byname{
-    flex:6;
-    padding: 8px;
-    border-radius: 5px;
-    border-style: solid;
-    border-color: rgb(28, 93, 185);
+.btn-salary-calculator button {
+    flex: 1 1 0 !important;
+    padding: 0 12px !important;
 }
 
-.search-bydatetime{
-    margin-top: 10px;
-    display: flex;
-    gap: 10px;
-}
-    
-
-.from-date, .to-date{
-    flex: 1;
-    padding: 6px;
-    border-radius: 5px;
-    border-style: solid;
-    border-color: rgb(28, 93, 185);
+/* The final salary, like the final total of a bill */
+.btn-salary-calculator + div {
+    padding: 12px 16px;
+    background: #fdeef1;
+    border: 1px solid #f2c4ce;
+    border-radius: var(--t-radius-control);
 }
 
-.search-btn-section{
-    margin-right: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    
+.othours-calculator button {
+    margin: 4px 0 16px !important;
 }
 
-.salary-search-btn{
-    background-color: #4682b4;
-    color: white;
-    border: none;
-    padding: 8px;
-}
-
-.salary-create-btn{
-    padding-bottom: 8px;
-    padding-top: 8px;
-    background-color: #4682b4;
-    border: none;
-    color: white;
-}
-
-.salary-search-btn:hover{
-    opacity: 0.8;
-}
-
-.salary-create-btn:hover{
-    opacity: 0.8;
+.othours-calculator p {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }

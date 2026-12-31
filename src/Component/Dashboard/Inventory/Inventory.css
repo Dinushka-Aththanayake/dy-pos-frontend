@@ -1,197 +1,134 @@
-/* ===== General Styles ===== */
 body {
     font-family: Arial, sans-serif;
     margin: 0;
     padding: 0;
 }
 
-.inventory-container {
-    width: 100%;
-    margin: auto;
-    
-    border-radius: 8px;
-}
-
-/* ===== Header ===== */
-.inventory-header {
-    text-align: center;
-    font-size: 24px;
-    font-weight: bold;
-    color: #007acc;
-    margin-bottom: 20px;
-}
-
-/* ===== Layout ===== */
+/* Inventory and Products. Colours, table, inputs and buttons come from App.css */
 .inventory-content {
     display: flex;
-    /* gap: 20px; */
-    justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
 }
 
 .part1 {
-    flex-grow: 2;
-    padding: 20px;
-    border-radius: 10px;
+    flex: 3 1 520px;
 }
 
-/* ===== Filter Section ===== */
-.filter-section11 {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 15px;
-}
-
-.search-input1 {
-    padding: 8px;
-    border: 1px solid #007acc;
-    border-radius: 4px;
-    flex:5;
-}
-
-.search-button {
-    background-color: #4682b4;
-    color: white;
-    border: none;
-    padding: 8px 12px;
-    cursor: pointer;
-    border-radius: 4px;
-    transition: background-color 0.3s;
-    
-    flex:1;
-}
-
-.search-button:hover {
-    opacity: 0.85;
-}
-
-/* ===== Table Section ===== */
-.table-section {
-    flex: 1;
-}
-
-
-
-.inventory-table td {
-    padding: 10px;
-    border-bottom: 1px solid #d0e1f9
-}
-
-.inventory-table th {
-     padding: 12px;
-    border-bottom: 1px solid #99ccff
-}
-
-.inventory-table tbody tr:nth-child(even) {
-    background-color: #f0f8ff;
-}
-
-/* ===== Form Section ===== */
 .form-section-inventory {
-    flex-grow: 1;
-    background-color: white;
-    padding: 20px;
-    border-radius: 10px;
-    margin-left: 20px;
+    flex: 1 1 280px;
+}
+
+.inventory-content :is(.filter-section11, .filter-section) {
+    display: flex;
+    gap: 12px !important;
+    margin-bottom: 16px;
+}
+
+.inventory-content .search-input1 {
+    flex: 1 1 auto !important;
+}
+
+.inventory-content .search-button {
+    flex: 0 0 auto !important;
+}
+
+/* Rows that open the details */
+.inventory-table .clickable-row {
+    cursor: pointer;
+}
+
+.inventory-table .clickable-row td,
+.inventory-table1 tr[style*="cursor: pointer"] td {
+    height: 52px;
+}
+
+.part1 .inventory-table td:nth-child(3),
+.inventory-table1 td:nth-child(2) {
+    font-weight: 600;
+}
+
+/* Price, wholesale price and quantity */
+.part1 .inventory-table :is(th, td):is(:nth-child(4), :nth-child(5), :nth-child(6)) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.part1 .inventory-table td:is(:nth-child(4), :nth-child(5)) {
+    white-space: nowrap;
+}
+
+.part1 .inventory-table .inventory-muted {
+    display: block;
+    white-space: normal;
 }
 
 .image-placeholder {
-    background-color: #e0f2ff;
+    margin-bottom: 16px;
+    padding: 32px 16px;
     text-align: center;
-    padding: 40px;
-    border-radius: 8px;
-    margin-bottom: 15px;
-    color: #007acc;
-    font-weight: bold;
+    font-weight: 600;
+    color: var(--t-ink-muted);
+    background: var(--t-surface-sunken);
+    border: 1px solid var(--t-border);
+    border-radius: var(--t-radius-control);
+}
+
+.form-group11 {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 12px;
 }
 
 .inventory-form .form-group2 {
     margin-bottom: 12px;
 }
 
-.inventory-form label {
-    display: block;
-    font-weight: bold;
-    color: #005f99;
-}
-
-.form-group11 {
-    display: flex;
-    flex-direction: column;
-    margin-bottom: 20px;
-}
-
-.form-group11 label {
-    font-weight: bold;
-    color: #003366;
-    margin-bottom: 8px;
-}
-
-.form-group11 input {
-    width: 100%;
-    padding: 10px;
-    border: 1px solid #003366;
-    border-radius: 5px;
-    background-color: #f0f8ff;
-    font-size: 16px;
-    box-sizing: border-box;
-    transition: border-color 0.3s ease-in-out;
-}
-
-/* Stock editing */
-.form-group11 select {
-    width: 100%;
-    padding: 10px;
-    border: 1px solid #003366;
-    border-radius: 5px;
-    background-color: #f0f8ff;
-    font-size: 16px;
-    box-sizing: border-box;
-}
-
 .inventory-muted {
-    color: #4f6377;
+    color: var(--t-ink-muted);
 }
 
 .inventory-table td.inventory-message,
 .inventory-table1 td.inventory-message {
-    padding: 24px;
     text-align: center;
 }
 
 .inventory-edit-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 10px;
+    gap: 12px;
+    margin-top: 16px;
 }
 
-.inventory-edit-btn,
-.inventory-edit-cancel {
-    padding: 10px 20px;
-    border: 1px solid #4682b4;
-    border-radius: 5px;
-    background-color: #4682b4;
-    color: white;
+/* The product form uses MUI fields */
+.inventory-form .MuiOutlinedInput-root {
+    min-height: var(--t-control-h);
+    font-family: inherit;
+    font-size: 16px;
+    color: var(--t-ink);
+    background: var(--t-surface);
+    border-radius: var(--t-radius-control);
 }
 
-.inventory-edit-cancel {
-    background-color: white;
-    color: #2f5f88;
+.inventory-form .MuiOutlinedInput-notchedOutline {
+    border-color: var(--t-border-input);
 }
 
-.inventory-edit-btn:disabled,
-.inventory-edit-cancel:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
+.inventory-form .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline,
+.inventory-form .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+    border-color: var(--t-primary);
 }
 
-.form-group11 input:focus {
-    outline: none;
-    border-color: #0056b3;
-    box-shadow: 0 0 5px rgba(0, 86, 179, 0.5);
-}
-            
-.createnewinventory-btn:hover{
-    opacity: 0.8;
+.inventory-form .MuiInputLabel-root {
+    font-family: inherit;
+    color: var(--t-ink-muted);
 }
 
+.inventory-form .MuiInputLabel-root.Mui-focused {
+    color: var(--t-primary);
+}
+
+.inventory-form .form-group2:has(.MuiInputLabel-root) {
+    margin-top: 16px;
+}

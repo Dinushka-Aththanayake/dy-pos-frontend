@@ -85,15 +85,25 @@
 .print-btn {
   display: block;
   width: 100%;
-  padding: 10px;
-  margin-bottom: 20px;
-  background-color: #64b5f6;
-  color: white;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
+  min-height: 44px;
+  padding: 0 24px;
+  margin-bottom: 12px;
+  font-size: 15px;
+  font-weight: 600;
   text-align: center;
-  font-size: 16px;
+  color: #fff;
+  background-color: var(--t-primary);
+  border: 1px solid var(--t-primary);
+  border-radius: var(--t-radius-control);
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+/* Return items and Write off debt */
+.bill-actions .print-btn {
+  color: var(--t-primary);
+  background-color: var(--t-surface);
+  border-color: var(--t-border-input);
 }
 
 /* Return and write-off, on the screen only */
@@ -110,10 +120,10 @@
   margin-bottom: 16px;
   padding: 10px 12px;
   font-size: 14px;
-  color: #003366;
-  background: #f4faff;
-  border: 1px solid #d0e1f9;
-  border-radius: 5px;
+  color: var(--t-ink);
+  background: var(--t-surface-sunken);
+  border: 1px solid var(--t-border);
+  border-radius: var(--t-radius-control);
 }
 
 .bill-overdue {
@@ -121,16 +131,39 @@
 }
 
 .print-btn:hover {
-  background-color: #42a5f5;
+  background-color: var(--t-primary-hover);
+  border-color: var(--t-primary-hover);
+}
+
+.print-btn:active {
+  background-color: var(--t-primary-active);
+}
+
+.bill-actions .print-btn:hover {
+  background-color: var(--t-primary-tint);
+  border-color: var(--t-primary);
+}
+
+.bill-actions .print-btn:active {
+  background-color: var(--t-primary-tint-strong);
 }
 
 .print-btn:focus {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(100, 181, 246, 0.5);
 }
 
-.print-btn:active {
-  background-color: #1e88e5;
+.print-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--t-surface), 0 0 0 4px var(--t-primary);
+}
+
+/* The printed bill keeps its own look */
+@media screen {
+  .print-bill-container {
+    border: 1px solid var(--t-border);
+    border-radius: var(--t-radius);
+    box-shadow: var(--t-shadow);
+  }
 }
 
 .bill-header-custom {

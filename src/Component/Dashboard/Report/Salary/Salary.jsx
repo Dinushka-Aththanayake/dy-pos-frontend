@@ -37,7 +37,7 @@ function Salary() {
       if (createdAfter)
         params.append("createdAfter", formatDateToISO(createdAfter, "00:00"));
       if (createdBefore)
-        params.append("createdBefore", formatDateToISO(createdBefore, "23:59"));
+        params.append("createdBefore", formatDateToISO(createdBefore, "23:59:59.999"));
       const data = await getJson(`/salaries/search?${params.toString()}`);
       setSalaryRecords(Array.isArray(data) ? data : []);
     } catch (error) {

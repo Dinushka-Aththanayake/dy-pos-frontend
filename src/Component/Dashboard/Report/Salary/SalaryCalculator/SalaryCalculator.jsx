@@ -1,7 +1,8 @@
 import { div } from "framer-motion/client";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { formatDateToISO } from "../../../../../utils";
+import { formatDateToISO, formatDateToISODate } from "../../../../../utils";
+import { toSriLankaDay } from "../../../../../billHelpers";
 import { getJson, postJson } from "../../../../../posApi";
 import { useEmployees } from "../../../../../useEmployees";
 import LoadError from "../../../LoadError/LoadError";
@@ -70,11 +71,11 @@ function SalaryCalculator() {
 
     try {
       const records = await getJson(
-        `/attendances/search?employeeId=${selectedEmployee}&recordedAfter=${formatDateToISO(fromDate, "00:00")}&recordedBefore=${formatDateToISO(toDate, "23:59")}`
+        `/attendances/search?employeeId=${selectedEmployee}&recordedAfter=${formatDateToISO(fromDate, "00:00")}&recordedBefore=${formatDateToISO(toDate, "23:59:59.999")}`
       );
 
-      // Sort records by time
-      // records.sort((a, b) => new Date(a.time) - new Date(b.time));
+      // The server sends the newest first, but each OUT needs the IN before it
+      records.sort((a, b) => new Date(a.recorded) - new Date(b.recorded));
 
       let totalOTMinutes = 0;
 
@@ -94,11 +95,9 @@ function SalaryCalculator() {
           const outTime = new Date(record.recorded);
           console.log("Attendance Records:",inTime, outTime);
 
-          const noon = new Date(inTime);
-          noon.setHours(12, 1, 0, 0);
+          const noon = formatDateToISODate(toSriLankaDay(inTime), "12:01");
 
-          const baseTime = new Date(outTime);
-          baseTime.setHours(19, 0, 0, 0); // 7:00 PM
+          const baseTime = formatDateToISODate(toSriLankaDay(outTime), "19:00"); // 7:00 PM
 
           // IN must be before 12:01 PM and OUT must be after 7:00 PM
           if (inTime < noon && outTime > baseTime) {

@@ -10,6 +10,7 @@
   --c-ink-muted: #4f6377;
   --c-border: #d6e4f0;
   --c-border-input: #7896b3;
+  --c-shadow: 0 1px 2px rgba(19, 35, 58, 0.06), 0 4px 14px rgba(19, 35, 58, 0.06);
 
   color: var(--c-ink);
   font-size: 15px;
@@ -36,6 +37,9 @@
 
 .customers-title {
   margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 700;
   color: rgb(0, 51, 102);
   overflow-wrap: anywhere;
 }
@@ -81,6 +85,15 @@
   background: #fff;
   border: 1px solid var(--c-border-input);
   border-radius: 8px;
+  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.customers-input::placeholder {
+  color: #66778a;
+}
+
+.customers-input:hover:enabled {
+  border-color: var(--c-primary);
 }
 
 textarea.customers-input {
@@ -117,6 +130,7 @@ textarea.customers-input {
   background: #fff;
   border: 1px solid var(--c-border);
   border-radius: 12px;
+  box-shadow: var(--c-shadow);
 }
 
 .customers-message p {
@@ -142,6 +156,7 @@ textarea.customers-input {
 .customers-table {
   width: 100%;
   font-size: 14px;
+  color: var(--c-ink);
   border-collapse: collapse;
 }
 
@@ -163,6 +178,10 @@ textarea.customers-input {
 
 .customers-table tbody tr:last-child td {
   border-bottom: 0;
+}
+
+.customers-table tbody tr:nth-child(even) td {
+  background: #fafcfe;
 }
 
 .customers-table tbody tr:hover td {
@@ -202,18 +221,21 @@ textarea.customers-input {
 .customers-tag {
   display: inline-block;
   margin-left: 8px;
-  padding: 2px 8px;
-  font-size: 13px;
-  font-weight: 600;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
   color: var(--c-ink-muted);
-  background: #e6ecf2;
-  border-radius: 6px;
+  background: #f5f9fd;
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
   vertical-align: middle;
 }
 
 .customers-tag--overdue {
-  color: var(--c-danger);
-  background: var(--c-danger-tint);
+  color: #9c2f2f;
+  background: #fbeaea;
+  border-color: #edc3c3;
 }
 
 /* Details page */
@@ -223,6 +245,7 @@ textarea.customers-input {
   background: #fff;
   border: 1px solid var(--c-border);
   border-radius: 12px;
+  box-shadow: var(--c-shadow);
 }
 
 .customers-facts {
@@ -319,6 +342,12 @@ textarea.customers-input {
   border: 1px solid transparent;
   border-radius: 8px;
   cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out,
+    box-shadow 120ms ease-out, transform 80ms ease-out;
+}
+
+.customers-btn:active:enabled {
+  transform: translateY(1px);
 }
 
 .customers-btn:focus {

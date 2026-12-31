@@ -22,49 +22,88 @@ body {
 }
 
 .login-box {
-  background: rgba(255, 255, 255, 0.3);
-  padding: 30px;
-  border-radius: 10px;
-  backdrop-filter: blur(10px);
-  text-align: center;
-  color: white;
-  width: 28%;
-  z-index: 10;
   position: absolute;
-  opacity: 0.9;
+  z-index: 10;
+  width: 28%;
+  min-width: 300px;
+  padding: 24px;
+  text-align: center;
+  color: var(--t-ink);
+  background: var(--t-surface);
+  border: 1px solid var(--t-border);
+  border-radius: var(--t-radius);
+  box-shadow: var(--t-shadow);
+}
+
+.login-box h2 {
+  margin-bottom: 8px;
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--t-navy);
+}
+
+.login-box .error-message {
+  color: var(--t-alert-ink);
 }
 
 .input-field {
   width: 100%;
-  padding: 10px;
-  margin: 10px 0;
-  border: none;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.2);
-  color: white;
+  min-height: var(--t-control-h);
+  margin: 8px 0;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--t-ink);
+  background: var(--t-surface);
+  border: 1px solid var(--t-border-input);
+  border-radius: var(--t-radius-control);
+  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
 }
 
 .input-field::placeholder {
-  color: rgba(255, 255, 255, 0.7);
+  color: #66778a;
+}
+
+.input-field:hover {
+  border-color: var(--t-primary);
+}
+
+.input-field:focus {
+  outline: none;
+  border-color: var(--t-primary);
+  box-shadow: var(--t-focus);
 }
 
 .login-button {
   width: 100%;
-  padding: 10px;
-  border: none;
-  border-radius: 5px;
-  background: black;
-  color: white;
-  font-size: 16px;
+  min-height: var(--t-control-h);
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--t-primary);
+  border: 1px solid var(--t-primary);
+  border-radius: var(--t-radius-control);
   cursor: pointer;
-  transition: 0.3s;
-  opacity: 0.65;
-  margin-top: 20px;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
 }
 
 .login-button:hover {
-  background: black;
-  opacity: 1;
+  background: var(--t-primary-hover);
+  border-color: var(--t-primary-hover);
+}
+
+.login-button:active {
+  background: var(--t-primary-active);
+}
+
+.login-button:focus {
+  outline: none;
+}
+
+.login-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--t-surface), 0 0 0 4px var(--t-primary);
 }
 .password-container {
   position: relative;
@@ -81,5 +120,6 @@ body {
   position: absolute;
   right: 10px;
   cursor: pointer;
-  color: #666;
+  display: inline-flex;
+  color: var(--t-ink-muted);
 }

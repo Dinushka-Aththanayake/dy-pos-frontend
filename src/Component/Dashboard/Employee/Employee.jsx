@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import "./Employee.css";
-import { formatDateToISO } from "../../../utils";
+import { formatClockTime, formatDateToISO } from "../../../utils";
+import { toSriLankaDay } from "../../../billHelpers";
 import { getJson, postJson } from "../../../posApi";
 import { useEmployees } from "../../../useEmployees";
 import LoadError from "../LoadError/LoadError";
@@ -112,7 +113,7 @@ const Employee = () => {
           formatDateToISO(startDate, "00:00")
         );
       if (endDate)
-        queryParams.append("recordedBefore", formatDateToISO(endDate, "23:59"));
+        queryParams.append("recordedBefore", formatDateToISO(endDate, "23:59:59.999"));
     } catch (error) {
       setRecords([]);
       setLoadError(error.message);
@@ -216,9 +217,9 @@ const Employee = () => {
                 {filteredRecords.map((record, index) => (
                   <tr key={index}>
                     <td>{record.employee.firstName}</td>
-                    <td>{new Date(record.recorded).toLocaleDateString()}</td>
+                    <td>{toSriLankaDay(record.recorded)}</td>
                     <td>
-                      {new Date(record.recorded).toLocaleTimeString([], {
+                      {formatClockTime(record.recorded, {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}

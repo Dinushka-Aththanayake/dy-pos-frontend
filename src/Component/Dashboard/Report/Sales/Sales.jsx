@@ -2,18 +2,22 @@ import React, { useState, useEffect } from "react";
 import "./Sales.css";
 import { formatDateToISO, formatDateToLocalString } from "../../../../utils";
 import { getJson } from "../../../../posApi";
+import { useUrlFilters } from "../../../../paymentHelpers";
 import LoadError from "../../LoadError/LoadError";
+import BillLink from "../BillLink/BillLink";
+
+const NO_FILTERS = { startDate: "", endDate: "", barcode: "" };
 
 function Sales() {
   const [branch, setBranch] = useState("All");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [barcode, setBarcode] = useState("");
+  // Kept in the address, so Back from a bill shows the same list
+  const [{ startDate, endDate, barcode }, setFilter] = useUrlFilters(NO_FILTERS);
   const [data, setData] = useState([]);
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    fetchSalesData(); // initial load without filters
+    handleSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- later only by Search
   }, []);
 
   const fetchSalesData = async (filters = {}) => {
@@ -25,7 +29,7 @@ function Sales() {
       if (filters.finalizedAfter)
         queryParams.append("finalizedAfter", formatDateToISO(filters.finalizedAfter, "00:00"));
       if (filters.finalizedBefore)
-        queryParams.append("finalizedBefore", formatDateToISO(filters.finalizedBefore, "23:59"));
+        queryParams.append("finalizedBefore", formatDateToISO(filters.finalizedBefore, "23:59:59.999"));
 
       const result = await getJson(`/items/search?${queryParams.toString()}`);
       const updated = (Array.isArray(result) ? result : []).map((item) => ({
@@ -73,18 +77,18 @@ function Sales() {
           placeholder="Search by Barcode..."
           className="searchbar"
           value={barcode}
-          onChange={(e) => setBarcode(e.target.value)}
+          onChange={(e) => setFilter("barcode", e.target.value)}
         />
         <input
           type="date"
           value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
+          onChange={(e) => setFilter("startDate", e.target.value)}
           className="date-picker"
         />
         <input
           type="date"
           value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
+          onChange={(e) => setFilter("endDate", e.target.value)}
           className="date-picker"
         />
         <button
@@ -130,6 +134,7 @@ function Sales() {
               <tr>
                 <th>#</th>
                 <th>Ref</th>
+                <th>Bill</th>
                 <th>Barcode</th>
                 <th>Product Name</th>
                 <th>Buy Price</th>
@@ -143,7 +148,7 @@ function Sales() {
             <tbody>
               {loadError && (
                 <tr>
-                  <td colSpan="10" style={{ textAlign: "center" }}>
+                  <td colSpan="11" style={{ textAlign: "center" }}>
                     <LoadError message={loadError} onRetry={handleSearch} />
                   </td>
                 </tr>
@@ -152,6 +157,9 @@ function Sales() {
                 <tr key={item.id || index}>
                   <td>{index + 1}</td>
                   <td>{item.id}</td>
+                  <td>
+                    <BillLink billId={item.bill?.id} />
+                  </td>
                   <td>{item.inventory?.product?.barCode || "N/A"}</td>
                   <td style={{fontSize:10}}>{item.inventory?.product?.name || "N/A"}</td>
                   <td>{item.inventory.buyPrice}</td>

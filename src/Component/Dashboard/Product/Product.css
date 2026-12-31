@@ -1,23 +1,16 @@
-.inventory-table1 td{
-    padding: 10px;
-    border-bottom: 1px solid #d0e1f9
-}
+/* Products. The layout comes from Inventory.css, the theme from App.css */
 
-.inventory-table1 th{
-    padding: 12px;
-    border-bottom: 1px solid #99ccff
+/* The row being edited. Only its inline colour marks it. */
+.inventory-table1 tbody tr[style*="rgb(185, 220, 255)"] td {
+    background: var(--t-primary-tint-strong) !important; /* also while hovered */
 }
 
 .product-form-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 15px;
-    color: #003366;
-}
-
-.inventory-form .submit-btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
+    gap: 8px 12px;
+    margin-bottom: 16px;
+    color: var(--t-navy);
 }

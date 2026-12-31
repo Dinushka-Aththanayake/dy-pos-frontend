@@ -66,6 +66,7 @@ function HoldBills() {
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
+      timeZone: "Asia/Colombo",
     });
   };
 

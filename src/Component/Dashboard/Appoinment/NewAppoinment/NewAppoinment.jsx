@@ -1,7 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import "./NewAppoinment.css";
 import { useNavigate, useLocation } from "react-router-dom";
-import { formatDateToISO, formatDateToLocalString } from "../../../../utils";
+import {
+  formatClockTime,
+  formatDateToISO,
+  formatDateToLocalString,
+} from "../../../../utils";
+import { toSriLankaDay } from "../../../../billHelpers";
 import { getJson, postJson } from "../../../../posApi";
 import { explainBookingError, findBookingProblems } from "../../../../bookingErrors";
 import { useCustomerPicker } from "../../../../useCustomerPicker";
@@ -113,7 +118,7 @@ function NewAppointment() {
 
     try {
       const data = await getJson(
-        `/appointments/search?afterDate=${formatDateToISO(selectedDate, "00:00")}&beforeDate=${formatDateToISO(selectedDate, "23:59")}`
+        `/appointments/search?afterDate=${formatDateToISO(selectedDate, "00:00")}&beforeDate=${formatDateToISO(selectedDate, "23:59:59.999")}`
       );
       const list = Array.isArray(data) ? data : [];
       setAppointments(list);
@@ -133,9 +138,8 @@ function NewAppointment() {
   }, [date]);
 
   const formatDate = (datetime) => {
-    const dateObj = new Date(datetime);
-    const date = dateObj.toLocaleDateString();
-    const time = dateObj.toLocaleTimeString([], {
+    const date = toSriLankaDay(datetime);
+    const time = formatClockTime(datetime, {
       hour: "2-digit",
       minute: "2-digit",
     });
